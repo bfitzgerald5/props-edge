@@ -1,0 +1,8 @@
+numpy>=1.24
+pandas>=2.0
+pyyaml>=6.0
+requests>=2.31
+lightgbm>=4.0        # optional: model degrades to a global mean without it
+# optional, for live data / storage:
+# nba_api>=1.4
+# psycopg2-binary>=2.9
