@@ -1,0 +1,6 @@
+game_date,player,side,line,proj,edge,bet_odds,actual_K,result,profit,status
+2026-08-13,Logan Gilbert,over,6.5,7.00,0.50,-110,7,WON,0.909,final
+2026-08-13,Jacob deGrom,over,6.5,7.48,0.98,-110,,PENDING,,not_final
+2026-08-13,Braxton Ashcraft,over,5.5,6.60,1.10,-110,,PENDING,,not_final
+2026-08-13,Taj Bradley,over,5.5,6.60,1.10,-110,,PENDING,,not_final
+2026-08-13,Max Scherzer,under,4.5,2.95,1.55,-110,,PENDING,,not_final
