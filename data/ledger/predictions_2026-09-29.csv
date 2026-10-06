@@ -1,0 +1,7 @@
+date,player,line,side,model_prob,fair_prob,edge,over_odds,under_odds,result
+2026-09-29,Chris Sale,7.5,over,0.586,0.5011,0.0849,-113,-112,
+2026-09-29,Jesus Luzardo,3.5,over,0.8833,0.4163,0.467,124,-159,
+2026-09-29,Cam Schlittler,7.5,under,0.7178,0.5495,0.1682,108,-138,
+2026-09-29,Matthew Boyd,3.5,over,0.6365,0.4868,0.1497,-107,-119,
+2026-09-29,Michael King,4.5,over,0.5,0.4823,0.0176,-105,-121,
+2026-09-29,Payton Tolle,6.5,under,0.5643,0.4388,0.1255,-145,113,

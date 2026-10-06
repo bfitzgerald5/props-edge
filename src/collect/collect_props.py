@@ -27,7 +27,17 @@ SNAP_COLS = ["captured_at", "game_date", "player", "market", "book", "line",
 
 
 def _get_json(url: str, timeout: int = 30) -> dict | list:
-    req = urllib.request.Request(url, headers={"User-Agent": "props-edge/1.0"})
+    # Browser-like headers: DraftKings returns 403 to non-browser requests.
+    headers = {
+        "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/128.0.0.0 Safari/537.36"),
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": "https://sportsbook.draftkings.com/",
+        "Origin": "https://sportsbook.draftkings.com",
+    }
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
 
