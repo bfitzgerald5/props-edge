@@ -36,7 +36,7 @@ RUNS = [
     ("NFL", "v1b", "Market-informed (LightGBM), unders only", "Only bet unders (the public over-bets overs)",
      f"{L}/market_informed/v1b/nfl_boosted_predictions.csv"),
     ("MLB", "S1", "LightGBM stats model", "Model makes its own line from stats, then compares to DraftKings",
-     f"{L}/mlb_backtest/ungated_predictions.csv"),
+     f"{L}/mlb/backtest/ungated_predictions.csv"),
     ("MLB", "v1-logistic", "Market-informed (logistic)", "Starts from DraftKings' price",
      f"{L}/market_informed/v1/mlb_logistic_predictions.csv"),
     ("MLB", "v1-boosted", "Market-informed (LightGBM)", "Starts from DraftKings' price, tree model",

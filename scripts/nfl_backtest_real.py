@@ -1,6 +1,6 @@
 """NFL receiving-yards walk-forward backtest on REAL, leakage-safe data.
 
-The NFL counterpart of demo_mlb_calibration_real.py, plus the real-lines backtest.
+The NFL counterpart of scripts/demos/demo_mlb_calibration_real.py, plus the real-lines backtest.
 
   Data   : nflverse weekly stats + snap counts + schedule (closing spread/total), built
            point-in-time by src/data/nfl_live.py + src/data/nfl_stats.py.

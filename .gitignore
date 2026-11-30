@@ -1,5 +1,16 @@
+# secrets / local config
 config.yaml
+.env
+
+# Python
 .venv/
 __pycache__/
 *.pyc
+
+# re-downloadable stats cache (nflverse / statsapi)
 data/cache/
+
+# editor / OS
+.vscode/
+.DS_Store
+Thumbs.db

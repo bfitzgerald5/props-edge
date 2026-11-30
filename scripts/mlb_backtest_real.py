@@ -1,6 +1,6 @@
 """MLB pitcher-strikeouts walk-forward backtest against REAL historical lines.
 
-The real-lines counterpart of demo_mlb_calibration_real.py (which uses synthetic lines).
+The real-lines counterpart of scripts/demos/demo_mlb_calibration_real.py (which uses synthetic lines).
 
   Lines  : purchased DraftKings strikeout props (src/collect/odds_history.py --sport mlb)
            or your own collected snapshots (data/lines/mlb_strikeout_snapshots.csv).
@@ -143,6 +143,6 @@ for label, bets in runs.items():
     summarize(bets, label)
 confidence_report(runs["ungated"])
 for label, bets in runs.items():
-    save(bets, f"data/ledger/mlb_backtest/{label}")
+    save(bets, f"data/ledger/mlb/backtest/{label}")
 print("Judge on CLV first (positive avg_clv, beat_close > 50%), ROI second. Positive ROI")
 print("with negative CLV is variance or overfit, not edge.")

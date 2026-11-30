@@ -8,9 +8,9 @@ Two models (pick with --model; each writes to its own ledger so they never mix):
                  Bets UNDERS only, edge 3-20%, quarter Kelly capped at 2%.
                  Same model class, features, and bet rules as
                  `market_informed_backtest.py --version v1b` -- frozen, nothing tuned here.
-                 Ledger: data/ledger/nfl/v1b/
+                 Ledger: data/ledger/nfl/forward/v1b/
   s1             The original stats model (projects yards, makes its own line).
-                 Ledger: data/ledger/nfl/
+                 Ledger: data/ledger/nfl/forward/s1/
 
 Bet-time features come from the same build_features() code the backtest uses (the
 upcoming game appended with a blank outcome) -- no train/serve skew. The model is refit
@@ -36,7 +36,7 @@ from src.data.nfl_stats import build_features
 from src.devig import devig_shin, edge as edge_fn
 from src.kelly import stake
 
-LEDGERS = {"v1b": "data/ledger/nfl/v1b", "s1": "data/ledger/nfl"}
+LEDGERS = {"v1b": "data/ledger/nfl/forward/v1b", "s1": "data/ledger/nfl/forward/s1"}
 HISTORY = "data/lines/nfl_receiving_yards_history.csv"
 FIRST_SEASON = 2022    # v1b: 2022 = feature warm-up, lines start 2023 (same as backtest)
 BANKROLL = 1000.0

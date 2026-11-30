@@ -4,8 +4,8 @@ The NFL counterpart of settle_forward.py. For every prediction/bet written by
 nfl_today_live.py, fetch the player's REAL receiving yards from nflverse once the game
 is final, then append to two permanent files:
 
-  data/ledger/nfl/forward_predictions.csv  every prediction + outcome (CALIBRATION)
-  data/ledger/nfl/forward_bets.csv         every bet + outcome, profit, CLV (ROI/CLV)
+  data/ledger/nfl/forward/<model>/forward_predictions.csv  every prediction + outcome (CALIBRATION)
+  data/ledger/nfl/forward/<model>/forward_bets.csv         every bet + outcome, profit, CLV (ROI/CLV)
 
 CLV is real: the closing number is the LAST pregame snapshot in your collected lines
 file (the collector never records after kickoff). If the line moved off your number,
@@ -28,7 +28,7 @@ from src.devig import american_to_decimal, american_to_implied, devig_shin
 
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--model", choices=["v1b", "s1"], default="v1b")
-LEDGER = {"v1b": "data/ledger/nfl/v1b", "s1": "data/ledger/nfl"}[_ap.parse_args().model]
+LEDGER = {"v1b": "data/ledger/nfl/forward/v1b", "s1": "data/ledger/nfl/forward/s1"}[_ap.parse_args().model]
 print(f"ledger: {LEDGER}")
 PRED_OUT = f"{LEDGER}/forward_predictions.csv"
 BET_OUT = f"{LEDGER}/forward_bets.csv"

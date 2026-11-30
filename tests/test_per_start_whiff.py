@@ -26,7 +26,10 @@ def test_per_start_whiff_is_trailing_and_leakage_safe():
 
 def test_season_constant_whiff_stays_constant():
     feat = build_features(_raw([0.31]*8))
-    assert np.allclose(feat["whiff_pct"], 0.31)                # constant in -> constant out
+    # first start has no PRIOR starts -> league average (point-in-time, no leakage);
+    # every later start sees only earlier starts -> the constant 0.31
+    assert np.isclose(feat["whiff_pct"].iloc[0], 0.25)
+    assert np.allclose(feat["whiff_pct"].iloc[1:], 0.31)       # constant in -> constant out
 
 
 def test_pitch_code_sets_sane():
