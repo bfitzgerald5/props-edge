@@ -20,7 +20,7 @@ Adapters:
 """
 from __future__ import annotations
 import csv, json, os, urllib.request, urllib.parse
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 SNAP_COLS = ["captured_at", "game_date", "player", "market", "book", "line",
              "over_odds", "under_odds"]
@@ -44,34 +44,84 @@ def _get_json(url: str, timeout: int = 30) -> dict | list:
 
 # --------------------------- provider adapters ----------------------------- #
 
+# sport -> (Odds API sport key, prop market key, our market label, default snapshot CSV)
+SPORTS = {
+    "mlb": ("baseball_mlb", "pitcher_strikeouts", "strikeouts",
+            "data/lines/mlb_strikeout_snapshots.csv"),
+    "nfl": ("americanfootball_nfl", "player_reception_yds", "receiving_yards",
+            "data/lines/nfl_receiving_yards_snapshots.csv"),
+}
+
+
+def local_game_date(commence_iso: str) -> str:
+    """US Eastern calendar date of a kickoff. The Odds API's commence_time is UTC, so a
+    7pm PT first pitch or an 8:20pm ET kickoff is already 'tomorrow' in UTC -- slicing
+    the UTC string puts the game on the wrong date and it never joins to stats."""
+    if not commence_iso:
+        return ""
+    t = datetime.fromisoformat(commence_iso.replace("Z", "+00:00"))
+    try:
+        from zoneinfo import ZoneInfo
+        return t.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+    except Exception:  # no tz database (Windows without tzdata): ET is UTC-4/-5
+        return (t - timedelta(hours=5)).date().isoformat()
+
+
+def _started(commence_iso: str) -> bool:
+    if not commence_iso:
+        return False
+    t = datetime.fromisoformat(commence_iso.replace("Z", "+00:00"))
+    return t <= datetime.now(timezone.utc)
+
+
+def parse_event_props(data: dict, market: str, label: str, gdate: str,
+                      default_book: str = "draftkings") -> list[dict]:
+    """One event's Odds API odds payload -> normalized two-way prop records."""
+    out = []
+    for bk in data.get("bookmakers", []):
+        for mkt in bk.get("markets", []):
+            if mkt.get("key") != market:
+                continue
+            by_player: dict = {}
+            for oc in mkt.get("outcomes", []):
+                name = oc.get("description") or oc.get("name")
+                by_player.setdefault(name, {})[oc["name"].lower()] = oc
+            for player, sides in by_player.items():
+                if "over" in sides and "under" in sides:
+                    out.append({"game_date": gdate, "player": player,
+                                "market": label, "book": bk.get("key", default_book),
+                                "line": float(sides["over"]["point"]),
+                                "over_odds": int(sides["over"]["price"]),
+                                "under_odds": int(sides["under"]["price"])})
+    return out
+
+
 def fetch_theoddsapi(api_key: str, market: str = "pitcher_strikeouts",
-                     book: str = "draftkings", region: str = "us") -> list[dict]:
-    """The Odds API player-strikeout props for today's MLB slate -> normalized records."""
-    base = "https://api.the-odds-api.com/v4/sports/baseball_mlb"
+                     book: str = "draftkings", region: str = "us",
+                     sport_key: str = "baseball_mlb", label: str = "strikeouts",
+                     skip_started: bool = True, days_ahead: "int | None" = None) -> list[dict]:
+    """The Odds API player props for upcoming events -> normalized records.
+
+    skip_started: drop games already under way -- their props are LIVE in-game odds,
+    not pregame lines, and would poison the 'close'.
+    days_ahead: only query events kicking off within this many days (NFL lists the whole
+    season; each event call costs credits, so stick to this week's games).
+    """
+    base = f"https://api.the-odds-api.com/v4/sports/{sport_key}"
     events = _get_json(f"{base}/events?apiKey={api_key}")
+    horizon = (datetime.now(timezone.utc) + timedelta(days=days_ahead)) if days_ahead else None
     out = []
     for ev in events:
-        eid = ev["id"]
+        ct = ev.get("commence_time") or ""
+        if skip_started and _started(ct):
+            continue
+        if horizon and ct and datetime.fromisoformat(ct.replace("Z", "+00:00")) > horizon:
+            continue
         q = urllib.parse.urlencode({"apiKey": api_key, "regions": region,
                                     "markets": market, "oddsFormat": "american",
                                     "bookmakers": book})
-        data = _get_json(f"{base}/events/{eid}/odds?{q}")
-        gdate = (ev.get("commence_time") or "")[:10]
-        for bk in data.get("bookmakers", []):
-            for mkt in bk.get("markets", []):
-                if mkt.get("key") != market:
-                    continue
-                by_player: dict = {}
-                for oc in mkt.get("outcomes", []):
-                    name = oc.get("description") or oc.get("name")
-                    by_player.setdefault(name, {})[oc["name"].lower()] = oc
-                for player, sides in by_player.items():
-                    if "over" in sides and "under" in sides:
-                        out.append({"game_date": gdate, "player": player,
-                                    "market": "strikeouts", "book": bk.get("key", book),
-                                    "line": float(sides["over"]["point"]),
-                                    "over_odds": int(sides["over"]["price"]),
-                                    "under_odds": int(sides["under"]["price"])})
+        data = _get_json(f"{base}/events/{ev['id']}/odds?{q}")
+        out += parse_event_props(data, market, label, local_game_date(ct), book)
     return out
 
 
@@ -141,8 +191,9 @@ def append_snapshots(records: list[dict], path: str) -> int:
 
 def to_lines_schema(snapshot_csv: str):
     """Reduce the snapshot history to LINES_SCHEMA: for each (game_date, player, market)
-    the OPEN (first capture) line/odds and the CLOSE (last capture) odds -> ready for the
-    model + grade step, with CLV computable. Requires pandas."""
+    the OPEN (first capture) line/odds and the CLOSE (last capture) line/odds -> ready
+    for the model + grade step. CLV is only meaningful when close_line == line (if the
+    number moved, the closing odds are for a different bet). Requires pandas."""
     import pandas as pd
     df = pd.read_csv(snapshot_csv).sort_values("captured_at")
     rows = []
@@ -151,6 +202,7 @@ def to_lines_schema(snapshot_csv: str):
         rows.append({"game_date": gd, "player": pl, "market": mk,
                      "line": first["line"], "over_odds": first["over_odds"],
                      "under_odds": first["under_odds"],
+                     "close_line": last["line"],
                      "close_over_odds": last["over_odds"],
                      "close_under_odds": last["under_odds"]})
     return pd.DataFrame(rows)
@@ -158,20 +210,28 @@ def to_lines_schema(snapshot_csv: str):
 
 def main():
     import argparse
-    ap = argparse.ArgumentParser(description="Collect today's MLB strikeout prop lines")
-    ap.add_argument("--out", default="data/lines/mlb_strikeout_snapshots.csv")
+    ap = argparse.ArgumentParser(description="Collect today's prop lines (MLB Ks / NFL rec yds)")
+    ap.add_argument("--sport", choices=sorted(SPORTS), default="mlb")
+    ap.add_argument("--out", default=None, help="snapshot CSV (default per sport)")
     ap.add_argument("--provider", choices=["theoddsapi", "draftkings"], default="theoddsapi")
     ap.add_argument("--dk-url", default=None, help="DK eventgroup JSON URL (draftkings provider)")
+    ap.add_argument("--days-ahead", type=int, default=None,
+                    help="only events within N days (default: 7 for NFL, all for MLB)")
     args = ap.parse_args()
+    sport_key, market, label, default_out = SPORTS[args.sport]
+    out = args.out or default_out
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     if args.provider == "theoddsapi":
         key = os.environ.get("ODDS_API_KEY")
         if not key:
             raise SystemExit("set ODDS_API_KEY env var (Business tier for props)")
-        recs = fetch_theoddsapi(key)
+        days = args.days_ahead if args.days_ahead is not None else (7 if args.sport == "nfl" else None)
+        recs = fetch_theoddsapi(key, market=market, sport_key=sport_key, label=label,
+                                days_ahead=days)
     else:
         recs = fetch_draftkings_public(args.dk_url)
-    n = append_snapshots(recs, args.out)
-    print(f"appended {n} strikeout-prop snapshots -> {args.out}")
+    n = append_snapshots(recs, out)
+    print(f"appended {n} {label} prop snapshots -> {out}")
 
 
 if __name__ == "__main__":

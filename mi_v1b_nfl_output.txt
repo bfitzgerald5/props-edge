@@ -1,0 +1,102 @@
+Building NFL point-in-time features + joining real lines ...
+11,179 of 11,302 real lines matched; 74 walk-forward periods | version v1b: {'half_lives': (None,)}, sides=('under',), price=open
+
+============================================================================================
+OUT-OF-SAMPLE LOG-LOSS IMPROVEMENT (positive = better; z > ~2 = real evidence)
+  vs market     : beats DraftKings' price at all?
+  vs market+lean: beats a single learned over/under shift? (= player features add value)
+============================================================================================
+[lean]
+    ALL  n=10,987  vs market +0.00077 (z=+2.86)
+   2023  n= 2,977  vs market -0.00005 (z=-0.27)
+   2024  n= 3,369  vs market +0.00024 (z=+0.57)
+   2025  n= 3,136  vs market +0.00185 (z=+3.01)
+   2026  n= 1,505  vs market +0.00131 (z=+1.21)
+[boosted]
+    ALL  n=10,987  vs market +0.00065 (z=+1.22)   vs market+lean -0.00012 (z=-0.25)
+   2023  n= 2,977  vs market -0.00078 (z=-1.24)   vs market+lean -0.00073 (z=-1.11)
+   2024  n= 3,369  vs market +0.00013 (z=+0.23)   vs market+lean -0.00010 (z=-0.16)
+   2025  n= 3,136  vs market +0.00294 (z=+2.21)   vs market+lean +0.00109 (z=+0.94)
+   2026  n= 1,505  vs market -0.00016 (z=-0.08)   vs market+lean -0.00147 (z=-0.90)
+
+============================================================================================
+BETS AT EDGE 3%-20% BY SEASON (flat units; break-even at -110 = 52.4%)
+============================================================================================
+[lean]
+          ALL  0 bets
+[boosted]
+          ALL  bets 1,875  win 55.4% (53.1%-57.6%)  unit ROI +0.050  unders 100%
+         2023  bets   101  win 55.4% (45.8%-65.1%)  unit ROI +0.038  unders 100%
+         2024  bets   159  win 54.7% (47.0%-62.5%)  unit ROI +0.035  unders 100%
+         2025  bets 1,058  win 56.4% (53.4%-59.4%)  unit ROI +0.071  unders 100%
+         2026  bets   557  win 53.5% (49.4%-57.6%)  unit ROI +0.016  unders 100%
+        under  bets 1,875  win 55.4% (53.1%-57.6%)  unit ROI +0.050  unders 100%
+
+============================================================================================
+RESULTS BY EDGE THRESHOLD (all seasons, flat units)
+============================================================================================
+[lean]
+     edge>=1%  bets 6,902  win 52.5% (51.3%-53.7%)  unit ROI -0.010  unders 100%  CLV -0.0308
+     edge>=2%  bets 1,770  win 52.6% (50.3%-54.9%)  unit ROI -0.005  unders 100%  CLV -0.0288
+     edge>=3%  0 bets
+     edge>=5%  0 bets
+[boosted]
+     edge>=1%  bets 3,170  win 55.2% (53.5%-56.9%)  unit ROI +0.045  unders 100%  CLV -0.0288
+     edge>=2%  bets 2,512  win 55.1% (53.2%-57.1%)  unit ROI +0.044  unders 100%  CLV -0.0286
+     edge>=3%  bets 1,924  win 55.2% (53.0%-57.5%)  unit ROI +0.047  unders 100%  CLV -0.0284
+     edge>=5%  bets   955  win 55.5% (52.3%-58.6%)  unit ROI +0.055  unders 100%  CLV -0.0275
+
+
+[lean, quarter Kelly]  periods bet=73  skipped_by_gate=0  props graded=10987
+   decisions: no_edge=9287, side_excluded=1700
+   0 bets
+
+logs -> data/ledger/market_informed/v1b/nfl_lean_predictions.csv (every prop), data/ledger/market_informed/v1b/nfl_lean_bets.csv (bets)
+
+[boosted, quarter Kelly]  periods bet=73  skipped_by_gate=0  props graded=10987
+   decisions: no_edge=4646, side_excluded=4424, bet=1875, zero_stake=42
+   bets=1875 (pushes 0)  win=55.4% (95% CI 53.1%-57.6%)  roi=+0.054  avg_clv=-0.0282 (n=846 same-number)  beat_close=0.23
+
+all props: calibration of P(over) ECE=0.0138  (raw model ECE=0.0138)
+
+confidence in the side picked (all props): avg_conf should track hit_rate
+                n  avg_conf  hit_rate  unit_roi  avg_clv  beat_close
+bucket                                                              
+[0.0, 0.5)   1512     0.487     0.495    -0.047   -0.030       0.171
+[0.5, 0.55)  8396     0.514     0.510    -0.045   -0.033       0.286
+[0.55, 0.6)  1003     0.566     0.539     0.019   -0.029       0.247
+[0.6, 0.65)    72     0.613     0.528    -0.018   -0.029       0.264
+[0.65, 0.7)     2     0.685     0.500    -0.271   -0.029       0.000
+[0.7, 1.01)     2     0.724     1.000     0.436   -0.044       0.000
+
+by edge vs the market (all props): ROI should rise with edge if edge is real
+                 n  avg_conf  hit_rate  unit_roi  avg_clv  beat_close
+bucket                                                               
+[0.0, 0.03)   8665     0.506     0.504    -0.053   -0.033       0.276
+[0.03, 0.05)  1271     0.538     0.530     0.002   -0.029       0.228
+[0.05, 0.08)   793     0.561     0.531     0.007   -0.028       0.245
+[0.08, 0.12)   243     0.590     0.560     0.065   -0.028       0.189
+[0.12, 0.2)     15     0.622     0.667     0.267   -0.026       0.200
+
+logs -> data/ledger/market_informed/v1b/nfl_boosted_predictions.csv (every prop), data/ledger/market_informed/v1b/nfl_boosted_bets.csv (bets)
+
+============================================================================================
+DESCRIPTIVE all-data logistic fit (in-sample; chosen lambda=1000.0, half-life=None days)
+============================================================================================
+   intercept              -0.0874   (change in log-odds of OVER per 1 SD)
+   is_home                +0.0509   (change in log-odds of OVER per 1 SD)
+   opp_def_rec_yds        +0.0407   (change in log-odds of OVER per 1 SD)
+   snap_share_l4          +0.0374   (change in log-odds of OVER per 1 SD)
+   targets_l6             -0.0290   (change in log-odds of OVER per 1 SD)
+   mkt_logit              -0.0248   (change in log-odds of OVER per 1 SD)
+   team_implied_total     +0.0156   (change in log-odds of OVER per 1 SD)
+   yds_per_target_l6      -0.0150   (change in log-odds of OVER per 1 SD)
+   spread                 -0.0104   (change in log-odds of OVER per 1 SD)
+   days_rest              -0.0099   (change in log-odds of OVER per 1 SD)
+   log_line               +0.0079   (change in log-odds of OVER per 1 SD)
+   gap_l6                 +0.0078   (change in log-odds of OVER per 1 SD)
+   air_yards_share_l6     +0.0033   (change in log-odds of OVER per 1 SD)
+   games_prior            +0.0030   (change in log-odds of OVER per 1 SD)
+   is_te                  +0.0024   (change in log-odds of OVER per 1 SD)
+   target_share_l6        +0.0017   (change in log-odds of OVER per 1 SD)
+   is_rb                  +0.0003   (change in log-odds of OVER per 1 SD)

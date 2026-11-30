@@ -1,0 +1,130 @@
+Building MLB as-of features + joining real lines ...
+  2024: 4,747 pitcher games cached
+  2025: 6,925 pitcher games cached
+4,703 of 4,790 real lines matched; 28 walk-forward periods | version v2: {'half_lives': (None, 365, 120)}
+
+============================================================================================
+OUT-OF-SAMPLE LOG-LOSS IMPROVEMENT (positive = better; z > ~2 = real evidence)
+  vs market     : beats DraftKings' price at all?
+  vs market+lean: beats a single learned over/under shift? (= player features add value)
+============================================================================================
+[lean]
+    ALL  n= 4,598  vs market -0.00017 (z=-0.87)
+   2025  n= 4,598  vs market -0.00017 (z=-0.87)
+[logistic]
+    ALL  n= 4,598  vs market -0.00168 (z=-2.56)   vs market+lean -0.00151 (z=-2.27)
+   2025  n= 4,598  vs market -0.00168 (z=-2.56)   vs market+lean -0.00151 (z=-2.27)
+[boosted]
+    ALL  n= 4,598  vs market +0.00055 (z=+1.90)   vs market+lean +0.00072 (z=+2.08)
+   2025  n= 4,598  vs market +0.00055 (z=+1.90)   vs market+lean +0.00072 (z=+2.08)
+
+============================================================================================
+BETS AT EDGE 3%-20% BY SEASON (flat units; break-even at -110 = 52.4%)
+============================================================================================
+[lean]
+          ALL  0 bets
+[logistic]
+          ALL  bets   324  win 45.4% (39.9%-50.8%)  unit ROI -0.114  unders 64%
+         2025  bets   324  win 45.4% (39.9%-50.8%)  unit ROI -0.114  unders 64%
+         over  bets   117  win 47.0% (38.0%-56.1%)  unit ROI -0.069  unders 0%
+        under  bets   207  win 44.4% (37.7%-51.2%)  unit ROI -0.140  unders 100%
+[boosted]
+          ALL  bets   150  win 58.7% (50.8%-66.5%)  unit ROI +0.114  unders 57%
+         2025  bets   150  win 58.7% (50.8%-66.5%)  unit ROI +0.114  unders 57%
+         over  bets    65  win 60.0% (48.1%-71.9%)  unit ROI +0.141  unders 0%
+        under  bets    85  win 57.6% (47.1%-68.2%)  unit ROI +0.094  unders 100%
+
+============================================================================================
+RESULTS BY EDGE THRESHOLD (all seasons, flat units)
+============================================================================================
+[lean]
+     edge>=1%  bets   369  win 50.1% (45.0%-55.2%)  unit ROI -0.068  unders 100%  CLV -0.0318
+     edge>=2%  bets   185  win 51.4% (44.1%-58.6%)  unit ROI -0.062  unders 100%  CLV -0.0323
+     edge>=3%  0 bets
+     edge>=5%  0 bets
+[logistic]
+     edge>=1%  bets   959  win 46.2% (43.0%-49.3%)  unit ROI -0.097  unders 66%  CLV -0.0309
+     edge>=2%  bets   584  win 47.4% (43.4%-51.5%)  unit ROI -0.065  unders 65%  CLV -0.0320
+     edge>=3%  bets   353  win 45.6% (40.4%-50.8%)  unit ROI -0.109  unders 64%  CLV -0.0325
+     edge>=5%  bets   165  win 50.3% (42.7%-57.9%)  unit ROI -0.022  unders 60%  CLV -0.0331
+[boosted]
+     edge>=1%  bets   268  win 53.7% (47.8%-59.7%)  unit ROI +0.029  unders 56%  CLV -0.0300
+     edge>=2%  bets   200  win 57.0% (50.1%-63.9%)  unit ROI +0.086  unders 55%  CLV -0.0298
+     edge>=3%  bets   152  win 58.6% (50.7%-66.4%)  unit ROI +0.114  unders 57%  CLV -0.0302
+     edge>=5%  bets    54  win 63.0% (50.1%-75.8%)  unit ROI +0.202  unders 63%  CLV -0.0263
+
+
+[lean, quarter Kelly]  periods bet=26  skipped_by_gate=0  props graded=4598
+   decisions: no_edge=4598
+   0 bets
+
+logs -> data/ledger/market_informed/v2/mlb_lean_predictions.csv (every prop), data/ledger/market_informed/v2/mlb_lean_bets.csv (bets)
+
+[logistic, quarter Kelly]  periods bet=26  skipped_by_gate=0  props graded=4598
+   decisions: no_edge=4244, bet=324, zero_stake=27, over_cap=3
+   bets=324 (pushes 0)  win=45.4% (95% CI 39.9%-50.8%)  roi=-0.075  avg_clv=-0.0314 (n=292 same-number)  beat_close=0.12
+
+all props: calibration of P(over) ECE=0.0127  (raw model ECE=0.0127)
+
+confidence in the side picked (all props): avg_conf should track hit_rate
+                n  avg_conf  hit_rate  unit_roi  avg_clv  beat_close
+bucket                                                              
+[0.0, 0.5)   2222     0.449     0.453    -0.050   -0.028       0.097
+[0.5, 0.55)  1183     0.524     0.522    -0.048   -0.033       0.100
+[0.55, 0.6)  1051     0.573     0.548    -0.086   -0.036       0.166
+[0.6, 0.65)   118     0.615     0.492    -0.186   -0.041       0.178
+[0.65, 0.7)    17     0.673     0.647     0.027   -0.046       0.118
+[0.7, 1.01)     7     0.746     0.286    -0.568   -0.056       0.143
+
+by edge vs the market (all props): ROI should rise with edge if edge is real
+                 n  avg_conf  hit_rate  unit_roi  avg_clv  beat_close
+bucket                                                               
+[0.0, 0.03)   4242     0.499     0.497    -0.057   -0.032       0.116
+[0.03, 0.05)   188     0.515     0.415    -0.186   -0.032       0.101
+[0.05, 0.08)    89     0.549     0.584     0.133   -0.032       0.124
+[0.08, 0.12)    55     0.587     0.455    -0.114   -0.032       0.127
+[0.12, 0.2)     21     0.610     0.286    -0.439   -0.041       0.095
+[0.2, 1.0)       3     0.775     0.333    -0.481   -0.036       0.000
+
+logs -> data/ledger/market_informed/v2/mlb_logistic_predictions.csv (every prop), data/ledger/market_informed/v2/mlb_logistic_bets.csv (bets)
+
+[boosted, quarter Kelly]  periods bet=26  skipped_by_gate=0  props graded=4598
+   decisions: no_edge=4447, bet=150, zero_stake=1
+   bets=150 (pushes 0)  win=58.7% (95% CI 50.8%-66.5%)  roi=+0.201  avg_clv=-0.0299 (n=131 same-number)  beat_close=0.15
+
+all props: calibration of P(over) ECE=0.0099  (raw model ECE=0.0099)
+
+confidence in the side picked (all props): avg_conf should track hit_rate
+                n  avg_conf  hit_rate  unit_roi  avg_clv  beat_close
+bucket                                                              
+[0.0, 0.5)   2193     0.447     0.455    -0.047   -0.029       0.097
+[0.5, 0.55)  1206     0.523     0.505    -0.088   -0.033       0.095
+[0.55, 0.6)  1107     0.573     0.571    -0.052   -0.037       0.173
+[0.6, 0.65)    83     0.612     0.518    -0.170   -0.041       0.265
+[0.65, 0.7)     8     0.670     1.000     0.550   -0.041       0.125
+[0.7, 1.01)     1     0.723     1.000     0.406   -0.020       0.000
+
+by edge vs the market (all props): ROI should rise with edge if edge is real
+                 n  avg_conf  hit_rate  unit_roi  avg_clv  beat_close
+bucket                                                               
+[0.0, 0.03)   4446     0.499     0.495    -0.066   -0.032       0.117
+[0.03, 0.05)    98     0.533     0.561     0.065   -0.032       0.133
+[0.05, 0.08)    44     0.545     0.591     0.129   -0.025       0.159
+[0.08, 0.12)    10     0.583     0.800     0.522   -0.031       0.200
+
+logs -> data/ledger/market_informed/v2/mlb_boosted_predictions.csv (every prop), data/ledger/market_informed/v2/mlb_boosted_bets.csv (bets)
+
+============================================================================================
+DESCRIPTIVE all-data logistic fit (in-sample; chosen lambda=1.0, half-life=120 days)
+============================================================================================
+   proj_batters_faced     -0.0968   (change in log-odds of OVER per 1 SD)
+   k_rate_l5              -0.0891   (change in log-odds of OVER per 1 SD)
+   line                   +0.0690   (change in log-odds of OVER per 1 SD)
+   is_home                +0.0619   (change in log-odds of OVER per 1 SD)
+   gap_k                  +0.0525   (change in log-odds of OVER per 1 SD)
+   days_rest              -0.0422   (change in log-odds of OVER per 1 SD)
+   mkt_logit              -0.0325   (change in log-odds of OVER per 1 SD)
+   opp_k_rate             +0.0089   (change in log-odds of OVER per 1 SD)
+   gap_k_opp              +0.0084   (change in log-odds of OVER per 1 SD)
+   intercept              -0.0055   (change in log-odds of OVER per 1 SD)
+   whiff_pct              +0.0000   (change in log-odds of OVER per 1 SD)

@@ -122,12 +122,14 @@ def attach_opponent_asof(raw: "pd.DataFrame", team_gamelog: "pd.DataFrame") -> "
     """
     raw = raw.copy()
     tg = team_gamelog.sort_values(["team", "game_date"]).copy()
-    # running totals per team, SHIFTED so a date sees only strictly-earlier games
-    tg["cum_k"] = tg.groupby("team")["strikeouts"].cumsum().groupby(tg["team"]).shift(1)
-    tg["cum_pa"] = tg.groupby("team")["plate_appearances"].cumsum().groupby(tg["team"]).shift(1)
+    # running totals per team INCLUDING each game; the lookup below only takes games
+    # dated strictly BEFORE the start, so a doubleheader's game 1 never leaks into
+    # game 2 (it may be this pitcher's own start)
+    tg["cum_k"] = tg.groupby("team")["strikeouts"].cumsum()
+    tg["cum_pa"] = tg.groupby("team")["plate_appearances"].cumsum()
 
     def _asof(team: str, date) -> float:
-        rows = tg[(tg["team"] == team) & (tg["game_date"] <= date)]
+        rows = tg[(tg["team"] == team) & (tg["game_date"] < date)]
         if rows.empty or not (rows["cum_pa"].iloc[-1] > 0):
             return LEAGUE_AVG_K_RATE
         return float(rows["cum_k"].iloc[-1] / rows["cum_pa"].iloc[-1])
@@ -175,6 +177,7 @@ def gamelog_to_raw(splits: list[dict], pitcher_name: str) -> pd.DataFrame:
             "opponent": _TEAM_ABBR.get(opp_id, str(opp_id)),
             "game_date": pd.to_datetime(sp.get("date")),
             "batters_faced": int(st.get("battersFaced", 0)),
+            "games_started": int(st.get("gamesStarted", 0)),   # known pregame (probable SP)
             "strikeouts": int(st.get("strikeOuts", 0)),
             "pitches": int(st.get("numberOfPitches", 0)),
             "whiff_pct": 0.25,                  # league avg -> overwrite via savant.attach_whiff
@@ -244,6 +247,7 @@ def build_pitcher_dataset(pitcher_ids, season: int, team_hitting=None,
             continue
         name = splits[0]["player"]["fullName"]
         raw = gamelog_to_raw(splits, name)
+        raw["pitcher_id"] = pid
         if team_gamelog is not None:
             raw = attach_opponent_asof(raw, team_gamelog)     # as-of, no leak (backtest)
         elif team_hitting is not None:

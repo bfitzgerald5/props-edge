@@ -1,0 +1,9 @@
+sport,version,model,what_changed,seasons,props_graded,bets,win_pct,ci_low,ci_high,roi_pct,unders_pct,calibration_error
+NFL,S1,LightGBM stats model,"Model makes its own line from stats, then compares to DraftKings",2023-2025,9674,6355,50.2,49.0,51.5,-5.5,71.0,0.103
+NFL,v1-logistic,Market-informed (logistic),Starts from DraftKings' price; learns from past props which stats beat the line,2023-2026,10987,2389,54.5,52.5,56.5,3.2,87.0,0.011
+NFL,v1-boosted,Market-informed (LightGBM),"Same idea, tree model instead of logistic",2023-2026,10987,2240,53.6,51.5,55.6,1.5,84.0,0.014
+NFL,v2-boosted,Market-informed (LightGBM) + recency,"Recent weeks weighted more (tried, made it worse)",2023-2026,10987,2539,52.3,50.4,54.3,-0.9,82.0,0.013
+NFL,v1b,"Market-informed (LightGBM), unders only",Only bet unders (the public over-bets overs),2023-2026,10987,1875,55.4,53.1,57.6,5.0,100.0,0.014
+MLB,S1,LightGBM stats model,"Model makes its own line from stats, then compares to DraftKings",2025-2025,4703,3121,50.3,48.6,52.1,-5.0,50.0,0.106
+MLB,v1-logistic,Market-informed (logistic),Starts from DraftKings' price,2025-2025,4598,311,45.7,40.1,51.2,-10.4,66.0,0.011
+MLB,v1-boosted,Market-informed (LightGBM),"Starts from DraftKings' price, tree model",2025-2025,4598,137,57.7,49.4,65.9,9.6,56.0,0.011

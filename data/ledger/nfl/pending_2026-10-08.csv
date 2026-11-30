@@ -1,0 +1,11 @@
+run_date,game_date,week,player,player_key,team,opponent,line,side,proj_yds,model_prob,fair_prob,edge,over_odds,under_odds,odds,stake_pct,result
+2026-10-08,2026-10-08,5,Chris Godwin Jr.,chris godwin,TB,DAL,34.5,under,35.1,0.5958,0.5022,0.0935,-111,-113,-113,2.0,
+2026-10-08,2026-10-08,5,CeeDee Lamb,ceedee lamb,DAL,TB,83.5,under,80.3,0.6085,0.5,0.1085,-112,-112,-112,2.0,
+2026-10-08,2026-10-08,5,George Pickens,george pickens,DAL,TB,64.5,under,57.5,0.6394,0.4955,0.1439,-114,-110,-110,2.0,
+2026-10-08,2026-10-08,5,Jake Ferguson,jake ferguson,DAL,TB,25.5,under,22.0,0.6746,0.4933,0.1813,-115,-109,-109,2.0,
+2026-10-08,2026-10-08,5,Cade Otton,cade otton,TB,DAL,29.5,over,49.5,0.6577,0.4945,0.1633,-110,-115,-110,2.0,
+2026-10-08,2026-10-08,5,Ryan Flournoy,ryan flournoy,DAL,TB,30.5,over,40.9,0.569,0.5045,0.0646,-114,-110,-114,1.94,
+2026-10-08,2026-10-08,5,Brevyn Spann-Ford,brevyn spann ford,DAL,TB,3.5,over,14.1,0.6615,0.4978,0.1637,-111,-113,-111,2.0,
+2026-10-08,2026-10-08,5,Emeka Egbuka,emeka egbuka,TB,DAL,34.5,under,37.4,0.5704,0.4933,0.0771,-115,-109,-109,2.0,
+2026-10-08,2026-10-08,5,Tez Johnson,tez johnson,TB,DAL,12.5,under,15.9,0.5543,0.4911,0.0632,-116,-108,-108,1.82,
+2026-10-08,2026-10-08,5,Ted Hurst III,ted hurst,TB,DAL,15.5,over,31.7,0.6479,0.5045,0.1434,-114,-110,-114,2.0,

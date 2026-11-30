@@ -13,7 +13,6 @@ import pandas as pd
 from .models.distributions import lognormal_sample, nb_sample
 from .models.nfl_yards import prob_over as nfl_prob_over
 from .models.mlb_strikeouts import prob_over as mlb_prob_over
-from .data.nfl_stats import build_features as nfl_build
 from .data.mlb_stats import build_features as mlb_build
 from .devig import decimal_to_american
 
@@ -43,15 +42,18 @@ def make_nfl_season(rng: np.random.Generator, n_players: int = 60, weeks: int = 
             snap = float(np.clip(r["snap"] + rng.normal(0, 0.04), 0.3, 0.98))
             tot = rng.uniform(17, 30); spread = rng.uniform(-12, 12); oppdef = rng.uniform(-0.12, 0.12)
             rm = role_mean(tgt, ay, r["eff"]); mm = matchup_mult(tot, spread, oppdef)
-            tm = rm * mm
-            rows.append(dict(player=f"WR_{pl}", team="A", opponent="B", season=2025, week=wk,
-                game_date=f"2025-{wk:02d}", offense_snaps=int(snap * 65), team_offense_snaps=65,
-                targets=int(round(tgt)), air_yards=int(ay * 300), team_air_yards=300,
-                receiving_yards=float(lognormal_sample(tm, cv, rng)),
-                is_home=int(rng.integers(0, 2)), days_rest=7, team_implied_total=tot,
-                spread=spread, opp_pass_def_epa=oppdef, _role_mean=rm, _mm=mm))
-    raw = pd.DataFrame(rows)
-    feat = nfl_build(raw).merge(raw[["player", "week", "_role_mean", "_mm"]], on=["player", "week"])
+            # features are generated directly in models.nfl_yards.FEATURES form (the
+            # real point-in-time builder lives in data/nfl_stats.py + data/nfl_live.py)
+            rows.append(dict(player=f"WR_{pl}", player_id=f"WR_{pl}", season=2025, week=wk,
+                game_date=pd.Timestamp("2025-09-04") + pd.Timedelta(days=7 * (wk - 1)),
+                snap_share_l4=snap, targets_l6=tgt, target_share_l6=tgt / 35.0,
+                air_yards_share_l6=ay, rec_yds_l6=rm * rng.normal(1.0, 0.1),
+                yds_per_target_l6=rm / tgt, games_prior=min(wk - 1, 16),
+                team_implied_total=tot, spread=spread, opp_def_rec_yds=oppdef * 300,
+                is_home=int(rng.integers(0, 2)), days_rest=7, is_te=0, is_rb=0,
+                receiving_yards=float(lognormal_sample(rm * mm, cv, rng)),
+                _role_mean=rm, _mm=mm))
+    feat = pd.DataFrame(rows)
     feat["period"] = feat["week"]
 
     book_mu = feat["_role_mean"].values * rng.normal(1.0, 0.04, len(feat))

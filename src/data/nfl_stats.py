@@ -1,141 +1,85 @@
-"""Feature builder for NFL yardage props.
+"""Point-in-time feature builder for NFL receiving-yards props.
 
-Turns raw weekly player data (nflfastR / nfl_data_py style) plus the game's Vegas
-lines into the columns models.nfl_yards.FEATURES expects. The heavy lifting in
-football is (1) projecting volume and (2) encoding game script from the betting
-market, because a blowout script silently caps a starter's opportunities.
+Input: RAW_SCHEMA rows, one per player-game, as produced by data.nfl_live.build_raw()
+(completed games) plus, for a live run, data.nfl_live.upcoming_rows() (next game with
+the realized columns blank).
 
-Free sources:
-  - nflfastR / nfl_data_py : play-by-play, weekly stats, snap counts, air yards, EPA
-  - the game's spread + total (from your odds feed) -> team_implied_total, spread
+The leakage rule: a row's features may use
+  * pregame context for THAT game  (closing spread/total, home, rest, opponent defense
+                                    as-of the week before -- all known before kickoff)
+  * the player's own stats from EARLIER games only (every trailing stat is shifted one
+                                    game before it is averaged)
+and nothing else. In particular, that game's snap share, target share and air-yards
+share are OUTCOMES, not inputs -- the previous version of this file used them
+same-game, which made the model look ~13% more accurate on holdout than it really is.
 
-`build_features` computes everything from an in-memory DataFrame so it is unit-testable
-offline; `load_raw_weekly` is the adapter you implement against the live source.
+tests/test_nfl_pointintime.py enforces this: changing a game's realized stats must not
+change that game's (or any earlier game's) features.
 """
 from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-RAW_SCHEMA = [  # one row per player per game, chronological
-    "player", "team", "opponent", "season", "week", "game_date",
-    "offense_snaps", "team_offense_snaps", "targets", "air_yards",
-    "team_air_yards", "receiving_yards", "is_home", "days_rest",
-    "team_implied_total", "spread", "opp_pass_def_epa",
+RAW_SCHEMA = [  # one row per player per game
+    "player", "player_id", "player_key", "position", "team", "opponent",
+    "season", "week", "game_id", "game_date",
+    # pregame context (known before kickoff)
+    "is_home", "days_rest", "spread", "team_implied_total", "opp_def_rec_yds",
+    # realized in that game (NaN for an upcoming game) -- used ONLY via trailing means
+    "offense_pct", "targets", "target_share", "air_yards", "air_yards_share",
+    "receiving_yards",
 ]
 
+# Leakage-safe fills for players with no prior games: fixed constants (roughly a
+# fringe WR3/TE2), never statistics of the dataset itself.
+_FILL = {
+    "snap_share_l4": 0.45, "targets_l6": 3.0, "target_share_l6": 0.10,
+    "air_yards_share_l6": 0.08, "rec_yds_l6": 25.0, "yds_per_target_l6": 7.5,
+    "team_implied_total": 22.0, "spread": 0.0, "opp_def_rec_yds": 0.0, "days_rest": 7.0,
+}
 
-def _roll_shift_mean(values: pd.Series, key: pd.Series, window: int) -> pd.Series:
-    """Trailing mean over the last `window` rows within each key, SHIFTED one row so
-    a row never sees its own outcome (prevents leakage). Index-aligned, warning-free."""
-    return values.groupby(key).transform(
+
+def _trail(df: pd.DataFrame, col: str, window: int) -> pd.Series:
+    """Mean of `col` over the player's previous `window` games, excluding this one.
+    NaN realized values (an upcoming game) are skipped by rolling().mean()."""
+    return df.groupby("player_id")[col].transform(
         lambda s: s.shift(1).rolling(window, min_periods=1).mean())
 
 
-def build_features(raw: pd.DataFrame, roll: int = 6) -> pd.DataFrame:
-    """Compute per-player-game FEATURES from raw weekly data.
+def _trail_sum(df: pd.DataFrame, col: str, window: int) -> pd.Series:
+    return df.groupby("player_id")[col].transform(
+        lambda s: s.shift(1).rolling(window, min_periods=1).sum())
 
-    Rolling stats are shifted by one game so a row NEVER sees its own outcome
-    (no leakage). Returns identifier columns + models.nfl_yards.FEATURES, plus the
-    target `receiving_yards` for training rows.
+
+def build_features(raw: pd.DataFrame, roll: int = 6, snap_roll: int = 4) -> pd.DataFrame:
+    """Compute models.nfl_yards.FEATURES for every row of `raw`.
+
+    Trailing windows run across season boundaries (a week-1 row uses last season's
+    final games), which is what a bettor would know in September.
+    Returns identifiers + FEATURES + the target `receiving_yards`.
     """
-    df = raw.sort_values(["player", "season", "week"]).copy()
+    df = raw.copy()
+    df["game_date"] = pd.to_datetime(df["game_date"])
+    df = df.sort_values(["player_id", "game_date"]).reset_index(drop=True)
 
-    # opportunity shares
-    df["proj_snap_share"] = (df["offense_snaps"] / df["team_offense_snaps"]).clip(0, 1)
-    df["air_yards_share"] = (df["air_yards"] / df["team_air_yards"].replace(0, np.nan)).fillna(0).clip(0, 1)
+    df["snap_share_l4"] = _trail(df, "offense_pct", snap_roll)
+    df["targets_l6"] = _trail(df, "targets", roll)
+    df["target_share_l6"] = _trail(df, "target_share", roll)
+    df["air_yards_share_l6"] = _trail(df, "air_yards_share", roll).clip(lower=0)
+    df["rec_yds_l6"] = _trail(df, "receiving_yards", roll)
+    # efficiency as a ratio of sums (stable; a 1-target 40-yard game doesn't explode it)
+    yds = _trail_sum(df, "receiving_yards", roll)
+    tgt = _trail_sum(df, "targets", roll)
+    df["yds_per_target_l6"] = (yds / tgt.where(tgt > 0)).clip(0, 25)
+    df["games_prior"] = df.groupby("player_id").cumcount().clip(upper=16)
 
-    # recent efficiency: yards per target over the trailing window, shifted
-    ypt = (df["receiving_yards"] / df["targets"].replace(0, np.nan))
-    df["yards_per_opp_l6"] = _roll_shift_mean(ypt, df["player"], roll).fillna(ypt.median())
-
-    # projected volume: trailing-mean targets (a real system swaps in a dedicated
-    # projection or a rotation/usage feed here)
-    df["proj_targets"] = _roll_shift_mean(df["targets"], df["player"], roll).fillna(df["targets"].median())
-
-    keep = ["player", "team", "opponent", "season", "week", "game_date",
-            "proj_snap_share", "proj_targets", "air_yards_share", "yards_per_opp_l6",
-            "team_implied_total", "spread", "opp_pass_def_epa", "is_home", "days_rest",
-            "receiving_yards"]
-    return df[keep].reset_index(drop=True)
-
-
-def load_raw_weekly(seasons, vegas: "pd.DataFrame | None" = None,
-                    opp_def: "pd.DataFrame | None" = None) -> pd.DataFrame:
-    """Live adapter: pull weekly receiver data with nfl_data_py and assemble RAW_SCHEMA.
-
-    Requires `pip install nfl_data_py` and network access (it downloads public
-    nflverse parquet files). Returns a DataFrame with exactly the RAW_SCHEMA columns,
-    ready for build_features().
-
-    Parameters
-    ----------
-    seasons : list[int]           e.g. [2023, 2024]
-    vegas   : optional DataFrame  per team-week Vegas context, columns:
-              [season, week, team, team_implied_total, spread]. Get this from your
-              odds feed (implied total = f(game total, spread)). If omitted, those
-              columns are filled with NaN and you must join them before modeling.
-    opp_def : optional DataFrame  per team-week opponent pass defense, columns:
-              [season, week, team, opp_pass_def_epa]. If omitted, filled with 0.0.
-
-    Notes
-    -----
-    - Uses weekly stats for targets / air yards / receiving yards, snap counts for
-      snap share, and a team-week air-yards total (sum of team air yards that week).
-    - `days_rest` is approximated from the schedule gap; refine with exact kickoff
-      timestamps if you have them.
-    """
-    import nfl_data_py as nfl
-
-    wk = nfl.import_weekly_data(list(seasons))
-    wk = wk[wk["position"].isin(["WR", "TE", "RB"])].copy()
-
-    # team air yards per team-week (denominator for air_yards_share)
-    team_ay = (wk.groupby(["season", "week", "recent_team"])["air_yards"]
-                 .sum().rename("team_air_yards").reset_index())
-    wk = wk.merge(team_ay, on=["season", "week", "recent_team"], how="left")
-
-    # snap counts -> offensive snap share
-    snaps = nfl.import_snap_counts(list(seasons))
-    snaps = snaps.rename(columns={"player": "player_name"})
-    snap_cols = snaps[["season", "week", "player_name", "offense_snaps", "team"]].copy()
-
-    sched = nfl.import_schedules(list(seasons))  # for home/away + rest
-
-    df = wk.rename(columns={
-        "player_display_name": "player", "recent_team": "team",
-        "opponent_team": "opponent", "air_yards": "air_yards",
-        "targets": "targets", "receiving_yards": "receiving_yards",
-    })
-    df = df.merge(snap_cols, left_on=["season", "week", "player"],
-                  right_on=["season", "week", "player_name"], how="left")
-
-    # team offensive snaps per team-week
-    team_snaps = (snaps.groupby(["season", "week", "team"])["offense_snaps"]
-                       .max().rename("team_offense_snaps").reset_index())
-    df = df.merge(team_snaps, on=["season", "week", "team"], how="left")
-
-    # home flag + days rest from schedule
-    home = sched[["season", "week", "home_team"]].rename(columns={"home_team": "team"})
-    home["is_home"] = 1
-    df = df.merge(home, on=["season", "week", "team"], how="left")
+    df["is_te"] = (df["position"] == "TE").astype(int)
+    df["is_rb"] = (df["position"] == "RB").astype(int)
+    for col, v in _FILL.items():
+        df[col] = df[col].astype(float).fillna(v)
     df["is_home"] = df["is_home"].fillna(0).astype(int)
-    df["game_date"] = pd.to_datetime(
-        sched.set_index(["season", "week"]).get("gameday", pd.Series(dtype=str))
-             .reindex(list(zip(df["season"], df["week"]))).values, errors="coerce")
-    df = df.sort_values(["player", "season", "week"])
-    df["days_rest"] = (df.groupby("player")["game_date"].diff().dt.days).fillna(7)
 
-    # optional context joins
-    if vegas is not None:
-        df = df.merge(vegas, on=["season", "week", "team"], how="left")
-    else:
-        df["team_implied_total"] = float("nan"); df["spread"] = float("nan")
-    if opp_def is not None:
-        df = df.merge(opp_def, on=["season", "week", "team"], how="left")
-    else:
-        df["opp_pass_def_epa"] = 0.0
-
-    for col in RAW_SCHEMA:
-        if col not in df.columns:
-            df[col] = float("nan")
-    return df[RAW_SCHEMA].reset_index(drop=True)
+    from ..models.nfl_yards import FEATURES
+    keep = ["player", "player_id", "player_key", "position", "team", "opponent",
+            "season", "week", "game_id", "game_date"] + FEATURES + ["receiving_yards"]
+    return df[keep].sort_values(["game_date", "player_id"]).reset_index(drop=True)

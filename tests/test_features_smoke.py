@@ -7,17 +7,17 @@ from src.data.nfl_stats import build_features as nfl_build, RAW_SCHEMA as NFL_RA
 from src.models.nfl_yards import NFLYardsModel, FEATURES as NFL_F
 rows=[]
 for p in range(40):
-    n=RNG.integers(8,16)
+    n=RNG.integers(8,16); pos=["WR","TE","RB"][p%3]
     for w in range(1,n+1):
-        snaps=RNG.integers(30,65); tsnaps=65
-        tgt=RNG.integers(2,12); air=RNG.integers(10,140); tair=300
-        ry=max(0,int(RNG.normal(tgt*8, 25)))
-        rows.append(dict(player=f"WR_{p}",team="A",opponent="B",season=2025,week=w,
-            game_date=f"2025-09-{w:02d}",offense_snaps=snaps,team_offense_snaps=tsnaps,
-            targets=tgt,air_yards=air,team_air_yards=tair,receiving_yards=ry,
-            is_home=int(RNG.integers(0,2)),days_rest=7,
-            team_implied_total=float(RNG.uniform(17,30)),spread=float(RNG.uniform(-10,10)),
-            opp_pass_def_epa=float(RNG.uniform(-0.1,0.2))))
+        tgt=int(RNG.integers(2,12)); ry=max(0,int(RNG.normal(tgt*8, 25)))
+        rows.append(dict(player=f"WR {p}",player_id=f"id{p}",player_key=f"wr {p}",position=pos,
+            team="A",opponent="B",season=2025,week=w,game_id=f"g{w}",
+            game_date=pd.Timestamp("2025-09-04")+pd.Timedelta(days=7*(w-1)),
+            is_home=int(RNG.integers(0,2)),days_rest=7,spread=float(RNG.uniform(-10,10)),
+            team_implied_total=float(RNG.uniform(17,30)),opp_def_rec_yds=float(RNG.uniform(-30,30)),
+            offense_pct=float(RNG.uniform(0.4,0.95)),targets=tgt,target_share=tgt/35,
+            air_yards=float(RNG.integers(10,140)),air_yards_share=float(RNG.uniform(0,0.4)),
+            receiving_yards=float(ry)))
 raw=pd.DataFrame(rows); assert set(NFL_RAW)<=set(raw.columns)
 feat=nfl_build(raw)
 assert set(NFL_F)<=set(feat.columns), "missing NFL features"
@@ -27,6 +27,13 @@ X=feat.iloc[:5]
 lo=m.predict_prob_over(X,[40]*5); hi=m.predict_prob_over(X,[90]*5)
 print("NFL features ok, rows=%d, cv=%.2f" % (len(feat), m.cv_))
 print("NFL monotonic P(over 40)>P(over 90):", bool(np.all(lo>hi)))
+# point-in-time: changing a game's outcome must not change that game's features
+raw2=raw.copy(); i=raw2.index[(raw2.player_id=="id0")&(raw2.week==5)][0]
+raw2.loc[i,["receiving_yards","targets","offense_pct","target_share","air_yards_share"]]=[999,99,1.0,0.9,0.9]
+f1=nfl_build(raw); f2=nfl_build(raw2)
+row=lambda f:f[(f.player_id=="id0")&(f.week<=5)][NFL_F].values
+assert np.allclose(row(f1),row(f2)), "LEAKAGE: same-game outcome changed its own features"
+print("NFL point-in-time check passed (week-5 outcome does not touch weeks 1-5 features)")
 
 # ---------------- MLB ----------------
 from src.data.mlb_stats import build_features as mlb_build, RAW_SCHEMA as MLB_RAW

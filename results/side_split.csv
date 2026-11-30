@@ -1,0 +1,16 @@
+sport,version,side,bets,win_pct,ci_low,ci_high,roi_pct
+NFL,S1,over,1858,47.0,44.7,49.3,-11.6
+NFL,S1,under,4497,51.6,50.1,53.0,-3.0
+NFL,v1-logistic,over,313,47.3,41.8,52.8,-10.3
+NFL,v1-logistic,under,2076,55.5,53.4,57.7,5.2
+NFL,v1-boosted,over,365,44.4,39.3,49.5,-16.2
+NFL,v1-boosted,under,1875,55.4,53.1,57.6,5.0
+NFL,v2-boosted,over,447,43.8,39.2,48.4,-17.3
+NFL,v2-boosted,under,2092,54.2,52.0,56.3,2.6
+NFL,v1b,under,1875,55.4,53.1,57.6,5.0
+MLB,S1,over,1570,49.7,47.2,52.2,-5.2
+MLB,S1,under,1551,50.9,48.4,53.4,-4.7
+MLB,v1-logistic,over,106,47.2,37.7,56.7,-6.1
+MLB,v1-logistic,under,205,44.9,38.1,51.7,-12.6
+MLB,v1-boosted,over,60,58.3,45.9,70.8,9.9
+MLB,v1-boosted,under,77,57.1,46.1,68.2,9.4

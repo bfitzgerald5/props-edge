@@ -27,7 +27,7 @@ for over, under in [(-115, -105), (-108, -112)]:
     orig = C._get_json
     C._get_json = lambda url, timeout=30, _o=over, _u=under: (EVENTS if url.endswith("/events?apiKey=DEMO")
                                                               else _odds(_o, _u))
-    recs = C.fetch_theoddsapi("DEMO")
+    recs = C.fetch_theoddsapi("DEMO", skip_started=False)
     C._get_json = orig
     C.append_snapshots(recs, snap)
 
