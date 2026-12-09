@@ -66,6 +66,13 @@ python scripts/build_results_summary.py     # rebuild every table in results/ fr
 python tests/run_all.py                     # all tests incl. 9 leakage tests (no pytest needed)
 ```
 
+## Paper
+
+The final paper's LaTeX source is in [`paper/`](paper/) (Oxy CS comps template).
+Build it with `cd paper && make` (needs `latexmk` + `biber`), or upload the `paper/` folder
+to Overleaf. Figures are rebuilt from `results/` with `python scripts/make_paper_figures.py`
+(needs matplotlib). Exact package versions: `pip install -r requirements-lock.txt`.
+
 ## Where everything is
 
 ```
@@ -95,6 +102,7 @@ data/
 results/                  summary tables (CSV) + RESULTS_SUMMARY.md
   raw_outputs/            full console printout of every backtest run
 docs/                     EXPERIMENTS.md (version log), MODELING.md, SPEC.md (original design)
+paper/                    final paper: document.tex, references.bib, figures/
 db/schema.sql             optional Postgres schema (not required)
 ```
 
