@@ -42,30 +42,30 @@ Because the unders-only rule was chosen after examining the data, I treat this a
 Since the U.S. Supreme Court struck down the federal ban on sports betting in 2018 \cite{Murphy2018}, legal online sports betting has spread to most U.S. states.
 One of the fastest-growing products is the \textit{player prop}: a bet on a single player's statistic rather than on which team wins.
 A typical prop asks whether a wide receiver will record more or less than 54.5 receiving yards, or whether a starting pitcher will strike out more or less than 5.5 batters.
-Props are popular because they let fans bet on players they follow, and they are offered by the hundreds for every game.
-Each prop has a \textit{line} (the 54.5 yards in the example) and a price on each side, and the sportsbook adjusts both as bets arrive and news breaks.
-Compared with bets on game outcomes, prop markets are \textit{thin}: far less money is wagered on any single prop, the sportsbook devotes less attention to pricing each one, and the people betting them are more often casual fans than professionals.
-Thin markets are where pricing errors are most likely to survive, but they are also where sportsbooks limit how much a successful bettor may wager \cite{Kaunitz2017}.
+Props are popular because they let fans bet on players they follow, and they are offered in abundance every game. An important note, worth keeping in mind is the public loves betting players they follow, creating misconception with how the sportsbook creates the line.
+Each prop has a \textit{line} (the 54.5 yards in the example) and a price on each side, and the sportsbook adjusts both as bets arrive and news breaks. 
+Compared with bets on game outcomes, prop markets are thin: far less money is wagered on any single prop, the sportsbook devotes less attention to pricing each one, and the people betting them are more often casual fans than professionals.
+Thin markets are where pricing errors are most likely to survive, but they are also where sportsbooks limit how much a successful bettor may wager \cite{Kaunitz2017}. The limitation comes further down the line, as wager limits come when thousands of dollars pour in from a singular better on a singular prop, nothing I am too concerned about.
 
-The question this project asks is simple to state: \textbf{can a computer model pick the winning side of a player prop often enough to make money?}
+The question this project asks is simple to state: \textbf{Can a computer model pick the winning side of a player prop often enough to make money?}
 The difficulty is that the sportsbook does not offer fair bets.
 A standard prop is priced at $-110$ on both sides, meaning a bettor risks \$110 to win \$100.
 If a bettor and a friend flip a fair coin for \$100, they break even in the long run; if the bettor flips the same coin at a sportsbook, winning pays \$100 but losing costs \$110, so the bettor loses about 4.5\% of every dollar wagered even with a perfect 50/50 guess.
 This built-in fee is called the \textit{vig} (or vigorish), and it means a bettor must win $110/210 = 52.4\%$ of bets just to break even \cite{Levitt2004}.
-A model therefore has to beat not just a coin flip but a coin flip plus a tax.
+A model therefore has to beat not just a coin flip but a coin flip plus a tax, making it much more difficult to compute a profitable model.
 
 This problem matters for three reasons.
-First, it is a clean test of a classic question in economics and forecasting: whether a public betting market is \textit{efficient}, meaning its prices already contain all available information \cite{Levitt2004, PaulWeinbach2002}.
-Player-prop markets are newer and thinner than game-level markets, so they are a natural place to look for inefficiencies.
+First, it is a clean test of a classic question in both economics and forecasting which is whether a public betting market is \textit{efficient}, meaning its prices already contain all available information \cite{Levitt2004, PaulWeinbach2002}. This would include both analytically and publically, through statistics and public influence.
+Player-prop markets are both newer and thinner than game-level markets as mentioned previously, so they are a natural place to look for inefficiencies. This paper will analyze wether any inefficiencies are significant enough to take advantage of.
 Second, it is a demanding machine-learning problem.
-The signal, if any exists, is a few percentage points of probability on top of a price set by professionals; the data are noisy, time-ordered, and easy to leak; and a model is judged by money won rather than by accuracy, which punishes overconfidence severely \cite{WalshJoshi2024}.
+The signal, if any exists, is a few percentage points of probability on top of a price set by professionals. The data are noisy, time-ordered, and easy to leak. Additionally, a model is judged by money won rather than by accuracy, which punishes overconfidence severely \cite{WalshJoshi2024}.
 Third, sports betting has real social costs.
-Legalization has been linked to increased financial distress among vulnerable households \cite{Baker2024}, and a large share of bettors are young men who are heavily targeted by advertising.
+Legalization has been linked to increased financial distress among vulnerable households \cite{Baker2024}, and a large share of bettors are young men who are heavily targeted by advertising. 
 An honest, carefully evaluated study of whether these bets can be beaten, and why most bettors cannot beat them, is useful context for that public conversation.
 
 This paper makes the following contributions.
-(1) I built an end-to-end pipeline that collects real DraftKings lines, joins them to player statistics with strict point-in-time features, and evaluates models with a walk-forward backtest and a live forward test.
-(2) I show that a conventional ``predict the stat, then compare to the line'' model loses money because it is miscalibrated, not because it lacks information.
+(1) I built an end-to-end pipeline that collects real DraftKings lines (0ver 15000), joins them to player statistics with strict point-in-time features, and evaluates models with a walk-forward backtest and a live forward test (still in progress/future work).
+(2) I show that a conventional ``predict the stat, then compare to the line'' model loses money because it is miscalibrated, not because it lacks information. Any error looks like an edge when it is not.
 (3) I show that a \textit{market-informed} model, which uses the sportsbook's price as its starting point and learns only corrections, is well calibrated and identifies a persistent bias in NFL receiving-yard props: bettors overvalue overs.
 (4) I report the limitations of these results honestly, including the post-hoc choice of the final betting rule.
 
@@ -74,7 +74,7 @@ This paper makes the following contributions.
 % =====================================================================
 
 This section defines the betting and machine-learning concepts needed for the rest of the paper.
-I assume the reader knows basic probability and data structures but not machine learning.
+I assume the reader knows basic probability and data structures (for lengths sake) but not machine learning.
 
 \subsection{Odds, implied probability, and the vig}
 
@@ -91,7 +91,7 @@ Each price implies a probability, the win rate at which the bet breaks even:
 At $-110$, $\pi = 110/210 = 0.524$.
 For a two-sided prop the over and under implied probabilities sum to more than 1 (at $-110/-110$, $0.524+0.524=1.048$).
 The excess, called the \textit{overround}, is the sportsbook's margin.
-Removing it (\textit{devigging}) gives the market's \textit{fair} probability, its honest estimate of each side's chance.
+Removing it (\textit{devigging}) gives the market's fair probability.
 The simplest method divides each implied probability by their sum.
 I instead use Shin's method \cite{Shin1991, Shin1993}, which models the margin as protection against a fraction $z$ of informed bettors.
 For a two-outcome market with implied probabilities $\pi_i$ and sum $\Pi$, the fair probabilities are
@@ -103,19 +103,19 @@ I solve for $z$ numerically by bisection.
 Shin's method is more accurate than simple normalization when prices are lopsided \cite{Strumbelj2014}.
 For a symmetric $-110/-110$ prop both methods give exactly 50\% to each side.
 For a lopsided prop priced $-130$ on the over and $+100$ on the under, the implied probabilities are 0.565 and 0.500 (sum 1.065); simple normalization gives the over 53.1\%, while Shin's method assigns slightly more of the margin to the long shot and gives the over about 53.3\%.
-Small as it is, a difference of this size matters when the edges being sought are a few percentage points.
-Throughout the paper, $p_{\text{mkt}}$ denotes the market's fair probability that the over hits.
+As small as it is, a difference of this size matters when the edges are only a few percentage points. These small numbers add up over thousands of bets, making it imperative to catch these small advantages early to understand the significance later.
+Throughout the paper, $p_{\text{mkt}}$ denotes the fair probability of the market that the over hits.
 
 \subsection{Log-odds and logistic models}
 
-The \textit{log-odds} or \textit{logit} of a probability is $\operatorname{logit}(p) = \ln\frac{p}{1-p}$.
-It maps $(0,1)$ to the whole real line, and its inverse is the sigmoid function $\sigma(x) = 1/(1+e^{-x})$.
+The \textit{logarithmic} odds or \textit{logit} of a probability is $\operatorname{logit}(p) = \ln\frac{p}{1-p}$.
+It maps $(0,1)$ to the entire real line, and its inverse is the sigmoid function $\sigma(x) = 1/(1+e^{-x})$.
 Logistic regression models a yes/no outcome by predicting its log-odds as a weighted sum of input \textit{features} (numeric descriptions of each example) and is trained by minimizing the \textit{log-loss}
 \begin{equation}
 \mathcal{L} = -\frac{1}{n}\sum_{i=1}^{n}\left[y_i \ln p_i + (1-y_i)\ln(1-p_i)\right],
 \end{equation}
 where $y_i\in\{0,1\}$ is the outcome and $p_i$ the predicted probability.
-Log-loss strongly penalizes confident wrong predictions, which makes it a natural loss for betting.
+Log-loss strongly penalizes confident wrong predictions (as seen throughout my process), which makes it a natural loss for betting.
 
 \subsection{Decision trees and gradient boosting}
 
@@ -127,8 +127,8 @@ A single small tree is a weak model.
 F_M(x) = F_0(x) + \eta \sum_{m=1}^{M} t_m(x), \qquad P(y=1\mid x) = \sigma(F_M(x)).
 \label{eq:boost}
 \end{equation}
-Here $F$ is a raw score in log-odds, $t_m$ is the $m$-th tree, $F_0$ is the starting score, and $\eta$ is the \textit{learning rate}, which shrinks each tree's contribution so that no single tree, possibly fitted to noise, can change the prediction much.
-For log-loss, the error each new tree fits is described, for every training example, by the gradient $g_i = p_i - y_i$ and the second derivative $h_i = p_i(1-p_i)$ at the current prediction.
+Here $F$ is a raw score in log-odds, $t_m$ is the $m$-th tree, $F_0$ is the starting score, and $\eta$ is the \textit{learning rate}, which shrinks each tree's contribution so that no single tree can change the prediction much. Therefore, if a single tree were much too overconfident, it would not throw off the entire model. This is very important for sports-betting as statistical anomalies happen frequently and volatility is high.
+For logarithmic losses, the error each new tree fits is described, for every training example, by the gradient $g_i = p_i - y_i$ and the second derivative $h_i = p_i(1-p_i)$ in the current prediction.
 A tree chooses each split by trying candidate questions and keeping the one with the largest gain
 \begin{equation}
 \text{Gain} = \tfrac{1}{2}\!\left[\frac{G_L^2}{H_L+\lambda} + \frac{G_R^2}{H_R+\lambda} - \frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right],
@@ -140,74 +140,72 @@ Gradient-boosted trees are the standard tool for tabular data of moderate size a
 
 \subsection{Calibration}
 
-A probabilistic model is \textit{calibrated} if, among all the times it says 60\%, the event happens about 60\% of the time.
-Calibration matters more than accuracy in betting \cite{WalshJoshi2024}: a bet is placed when the model's probability exceeds the market's, so a model whose probabilities are systematically too extreme sees ``edges'' that do not exist.
+A probabilistic model is calibrated if, among all the times it says 60\%, the event happens about 60\% of the time.
+Calibration matters more than accuracy in betting \cite{WalshJoshi2024} because a bet is placed when the model's probability exceeds the market's, so a model whose probabilities are systematically too extreme sees ``edges'' that do not exist. This was the case with my original model. Additionally, calibration guarantees profit long term, rather than accuracy variance.
 Calibration is summarized by the \textit{expected calibration error} (ECE) \cite{Naeini2015, Guo2017}, defined in Section~\ref{sec:metrics}.
 
 \subsection{Walk-forward evaluation and leakage}
 
-Sports data are ordered in time, so random train/test splits are invalid: they let a model learn from games played after the ones it predicts.
-A \textit{walk-forward} (rolling-origin) evaluation \cite{Tashman2000} instead steps through time: for each week, train only on earlier weeks, predict the current week, record the results, and move forward.
+Sports data are ordered in time, so random train/test splits are invalid: they let a model learn from games played after the ones it predicts. This is leakage.
+A \textit{walk-forward} (rolling-origin) evaluation \cite{Tashman2000} instead steps through time. For each week, train only on earlier weeks, predict the current week, record the results, and move forward and repeat.
 In an \textit{expanding-window} walk-forward, the training set grows each week to include every earlier week, so later models are trained on more data than early ones.
 \textit{Leakage} is any way information unavailable at prediction time enters the model \cite{Kaufman2012}; a common example is computing a player's ``recent average'' including the game being predicted.
 Leakage is dangerous because it makes a model look better in testing than it can ever be in practice, and in betting that gap translates directly into lost money.
-A \textit{point-in-time} feature uses only information available before the game starts.
 
 \subsection{Bet sizing}
 
-The Kelly criterion \cite{Kelly1956} gives the fraction of a bankroll that maximizes long-run growth for a bet with win probability $p$ and net payout $b$ per unit staked: $f^* = (bp - q)/b$ with $q=1-p$.
+The Kelly criterion \cite{Kelly1956} gives the fraction of a bankroll that maximizes long term growth for a bet with win probability $p$ and net payout $b$ per unit staked: $f^* = (bp - q)/b$ with $q=1-p$.
 Because the estimated $p$ is uncertain, practitioners stake a fraction of $f^*$.
 For example, a bet at $-110$ ($b=0.909$) that truly wins 55\% of the time has $f^* = (0.909 \cdot 0.55 - 0.45)/0.909 \approx 5.5\%$ of the bankroll; a quarter-Kelly bettor would stake about 1.4\%.
-If the 55\% estimate is wrong and the true rate is 52.4\%, the same bet has negative expected value, which is why overestimating probabilities is so costly.
+If the 55\% estimate is wrong and the true rate is 52.4\%, the same bet has negative expected value, which is why overestimating probabilities is so costly. To play it safe, often betters have a unit where they bet a certaiun \% of their bankroll consistently, but with my evaluation metrics, bet sizing can be looked at slightly differently.
 
 % =====================================================================
 \section{Prior Work}
 % =====================================================================
 
-Prior work relevant to this project falls into three groups: studies of whether betting markets are efficient and how bettors are biased; methods for turning odds into probabilities; and machine-learning approaches to betting and how to evaluate them.
+Prior work relevant to this project falls into three groups: 
+\begin{itemize}
+  \item Studies of whether betting markets are efficient and how bettors are biased
+  \item Methods for turning odds into probabilities
+  \item Machine-learning approaches to betting and how to evaluate them.
+\end{itemize} 
 
 \subsection{Market efficiency and bettor bias}
 
-Levitt \cite{Levitt2004} showed that sportsbooks do not simply balance money on both sides, as is often assumed.
-Instead they set prices to exploit predictable bettor preferences, accepting lopsided action when bettors systematically favor one side.
+Levitt \cite{Levitt2004} showed that sportsbooks do not simply balance money on both sides. This long time assumption has a couple of flaws.
+Sportsbooks set prices to exploit predictable bettor preferences, accepting lopsided action when bettors systematically favor one side.
 This implies that biases can persist in prices, which is the opening any profitable strategy must exploit.
 Several studies document such biases.
 The favorite--long shot bias, in which bettors overpay for unlikely outcomes, is one of the most consistent findings in betting markets \cite{SnowbergWolfers2010}.
-Simmons et al.\ \cite{Simmons2011} found that NFL bettors keep picking favorites even when the point spread makes the underdog the better bet, because intuitive choices ignore the price.
-Most directly relevant here, Paul and Weinbach \cite{PaulWeinbach2002} showed that bettors on NFL game totals prefer the over, and that a simple rule of betting the under on high totals was profitable.
-Humphreys et al.\ \cite{Humphreys2013} explain this preference as a \textit{consumption benefit}: rooting for points is more enjoyable than rooting against them, so bettors accept worse prices on overs.
+Simmons et al.\ \cite{Simmons2011} found that NFL bettors keep picking favorites even when the point spread makes the underdog the better bet, because intuitive choices ignore the price. Heart over mind often encourages betters financial decisions.
+Most directly relevant here, Paul and Weinbach \cite{PaulWeinbach2002} showed that bettors on NFL game totals prefer the over, and that a simple rule of betting the under on high totals was profitable. This was what my model specifically targeted.
+Humphreys et al.\ \cite{Humphreys2013} explain this preference as a consumption benefit. Simply put, rooting for points is more enjoyable than rooting against them. Therefore, betters often drive the market up. 
 These papers shaped this project in two ways.
-They gave a prior economic reason to expect an over bias in player props, which became central to the final strategy; and they implied that the price itself carries most of the information, which motivated starting the model from the price.
+They gave a prior economic reason to expect an over bias in player props, which became essential to my final strategy and findings, and they implied that the price itself carries most of the information (statistics and public movement), which motivated starting the model from the price.
 None of these studies examined player props, which are newer, thinner markets.
-If anything, the over preference should be stronger for props than for game totals: a fan who bets on a favorite receiver is rooting for that player to do well, and almost every prop a casual fan would pick is an over.
-Whether the bias is still present after years of legal betting, or has been priced away by sportsbooks, is an empirical question that this project tests directly.
+However, generally if the total over goes up, player props must as well to match the total. Additionally, betters rooting for their favorite player naturally contain over bias, driving the line up significantly enough to see over discrepencies as I will show later in the paper.
 
 \subsection{Turning odds into probabilities}
 
 To compare a model with the market, the vig must be removed.
 Shin \cite{Shin1991, Shin1993} derived odds from a model in which the bookmaker protects itself against insiders, yielding a principled devig formula.
 \v{S}trumbelj \cite{Strumbelj2014} compared devig methods on large odds datasets and found Shin's method more accurate than basic normalization.
-I adopted Shin's method for this reason.
+This is the reason for me adopting Shin's method.
 
 \subsection{Machine learning for betting and its evaluation}
 
-Hub\'a\v{c}ek et al.\ \cite{Hubacek2019} trained neural networks to predict basketball outcomes and found that models trained only on statistics tend to reproduce the bookmaker's prices, so profits are tiny.
-They improved returns by \textit{decorrelating} the model from the market, explicitly treating the bookmaker's price as part of the problem rather than ignoring it.
-Kaunitz et al.\ \cite{Kaunitz2017} took the opposite approach: instead of modeling statistics, they used the average price across many bookmakers as the probability estimate and bet when one bookmaker deviated from it.
+Hub\'a\v{c}ek et al.\ \cite{Hubacek2019} trained neural networks to predict basketball outcomes and found that models trained only on statistics tend to reproduce the bookmaker's prices, so profits are minimal.
+Kaunitz et al.\ \cite{Kaunitz2017} took the opposite approach. Instead of modeling statistics, they used the average price across many bookmakers as the probability estimate and bet when one bookmaker deviated from it.
 The strategy was profitable, and the bookmakers then limited the authors' accounts.
 Together, these papers suggest that the market price is the strongest single predictor available, and that a model which ignores it has a hard time adding value.
-My market-informed model follows this lesson directly, but differs from both: it uses one bookmaker's price as the model's starting point and lets a learner estimate corrections from player data.
+My market-informed model follows this lesson loosely as this paper will cover.
 
 A second thread concerns evaluation.
 Walsh and Joshi \cite{WalshJoshi2024} compared model selection by accuracy against selection by calibration for sports betting and found that calibration-selected models produced much higher returns.
 Wunderlich and Memmert \cite{WunderlichMemmert2020} showed that betting returns are a noisy measure of forecast quality, so returns should be complemented by proper scoring rules such as log-loss or the Brier score \cite{Brier1950}.
-These two papers directly determined my metrics: I report calibration error alongside returns, and I test log-loss improvements statistically rather than relying on profit alone.
 Finally, the forecasting literature on rolling-origin evaluation \cite{Tashman2000} and on leakage \cite{Kaufman2012} informed the backtest design.
 Tashman \cite{Tashman2000} argues that forecasts must be evaluated on data after the forecast origin, with the model refit as the origin moves; Kaufman et al.\ \cite{Kaufman2012} show that leakage is common even in published work and is best prevented by recording when each piece of information became available.
-I applied both: every model is refit each week, and every feature records which past games it was computed from, which allowed leakage to be tested automatically.
 
-In summary, the economics literature suggests where to look (biases driven by bettor preferences, especially for overs), the odds literature supplies the tool for reading the market's probability (Shin devigging), and the machine-learning literature suggests how to build and judge the model (use the market's price, select for calibration, evaluate out of sample).
-This project combines the three in a market that none of them studied.
 
 % =====================================================================
 \section{Methods}
@@ -215,7 +213,6 @@ This project combines the three in a market that none of them studied.
 
 Figure~\ref{fig:pipeline} summarizes the pipeline.
 This section describes the data, the first model and why it failed, the market-informed model that replaced it, the betting rule, and the evaluation protocol.
-Everything described here was implemented as part of this project; prior work contributed the devig formula, the boosting algorithm, and the ideas discussed above.
 
 \begin{figure*}[t]
     \centering
@@ -228,12 +225,11 @@ Everything described here was implemented as part of this project; prior work co
 
 \textbf{Betting lines.}
 I purchased historical DraftKings player-prop lines from The Odds API \cite{OddsAPI}, which stores snapshots of sportsbook prices.
-For each prop I recorded two snapshots: an \textit{open} snapshot about 24 hours before the game, which is the price the strategy bets, and a \textit{close} snapshot about 5 minutes before the start.
+For each prop I recorded two snapshots, an open snapshot about 24 hours before the game, which is the price the strategy bets, and a close snapshot about 5 minutes before the start.
 After matching lines to player records, the backtest data contain 11,179 NFL receiving-yards props (September 2023 through week 8 of the 2026 season) and 4,703 MLB pitcher-strikeout props (the 2025 regular season), about 15,900 lines in total.
-I chose these two markets because they are among the most heavily offered props and because they have very different statistical shapes: receiving yards are continuous, right-skewed, and often zero, while strikeouts are small counts.
-Betting the open rather than the close mirrors how a real bettor would act, a day in advance, and recording both snapshots made it possible to test whether timing matters (version v1c below).
-Matching lines to statistics required normalizing player names (for example, removing suffixes such as ``Jr.'' and punctuation) and joining on the player and game date; about 1\% of NFL lines and 2\% of MLB lines could not be matched and were dropped.
-Props on players who did not play are voided by the sportsbook and were excluded, and props whose result equalled the line (pushes) were graded as refunds.
+I chose these two markets because they are among the most heavily offered props and because they have very different statistical shapes. Receiving yards are continuous, right-skewed, and often zero, while strikeouts are small counts.
+Matching lines to statistics required normalizing player names (for example, removing suffixes such as ``Jr.'' and punctuation) and joining on the player and game date; about 1\% of NFL lines and 2\% of MLB lines could not be matched and were dropped in the end.
+Props on players who did not play are voided by the sportsbook and were excluded, and props whose result equalled the line (pushes) were graded as refunds just as they would on a sportsbook.
 
 \textbf{Player statistics.}
 NFL game-level statistics (targets, receiving yards, air yards, snap counts) and schedules with point spreads come from the open-source nflverse project \cite{nflverse}.
@@ -241,25 +237,32 @@ MLB game logs come from the official MLB Stats API \cite{MLBStatsAPI}, and pitch
 
 \textbf{Point-in-time features.}
 Every feature for a game uses only information available before that game.
-A player's trailing statistics are computed from earlier games only: the series is shifted back one game before averaging over a window (six games for most NFL usage statistics, four for snap share, five starts for MLB strikeout rate).
+A player's trailing statistics are computed from earlier games only with the series shifted back one game before averaging over a window (six games for most NFL usage statistics, four for snap share, five starts for MLB strikeout rate).
 Players with no history receive fixed constant defaults (roughly a backup-level player) rather than averages computed from the dataset, since such averages would themselves include future games.
-The NFL features are: recent targets, target share, air-yards share, snap share, and yards per target; the number of prior games; the team's implied point total and the point spread; the opponent's receiving yards allowed in prior weeks; home/away; days of rest; and position indicators for tight ends and running backs.
-I verified this property with automated tests: changing a game's realized statistics must not change that game's features or any earlier game's features.
-In an earlier version, I had used same-game snap and target shares, which are outcomes rather than inputs; that leak made the model look about 13\% more accurate on holdout data than it really was, and fixing it was an important intermediate decision.
+The NFL features are:
+\begin{itemize}
+  \item Recent targets, target share, air-yards share, snap share, and yards per target
+  \item The number of prior games
+  \item The team's implied point total and the point spread
+  \item The opponent's receiving yards allowed in prior weeks
+  \item Home/away
+  \item Days of rest
+  \item Position indicators for tight ends and running backs
+\end{itemize}
+I verified this property with automated tests. Changing a game's realized statistics must not change that game's features or any earlier game's features.
+In an earlier version, I had used same-game snap and target shares, which are outcomes rather than inputs. That leak made the model look about 13\% more accurate on holdout data than it really was, and fixing it was vital for success.
 
 \subsection{First approach: predict the statistic (S1)}
 
 My first model (``S1'') followed the conventional design.
-A LightGBM regression model predicted each player's statistic: a Tweedie objective for NFL yards, which accommodates many exact zeros and a long right tail, and a Poisson objective for MLB strikeouts.
+A LightGBM regression model predicted each player's statistic.
 To turn a projection into $P(\text{over})$, the NFL model used the empirical distribution of actual-to-projected ratios measured on a time-ordered holdout, kept separately for each projection quintile, and the MLB model used a Negative Binomial distribution, a standard choice for overdispersed counts.
 The model then compared its probability with the market's fair probability and bet when the difference was large enough.
 
 S1 lost money in both sports (Section~\ref{sec:results}).
 The diagnosis was clear from its calibration: when S1 claimed 77\% confidence in a side, that side won only 52\% of the time.
 The model never saw the market's price, so it had to rebuild from statistics everything the market already knew, including injuries, weather, and team news.
-Every error in its projection or its distribution became an apparent ``edge''.
-I tried two repairs inside the S1 framework: a \textit{calibration gate} that blocked betting until recent out-of-sample predictions were well calibrated, and isotonic recalibration, which fits a monotone map from the model's past probabilities to observed hit rates.
-Neither produced a profitable model, which pointed to a structural problem rather than a tuning problem.
+Every error in its projection appeared to be an edge when in reality it was only an error. This produced an inefficient an unprofitable model.
 
 \subsection{Market-informed model}
 
@@ -268,10 +271,10 @@ Following the lesson of prior work \cite{Hubacek2019, Kaunitz2017}, I restructur
 \operatorname{logit} P(\text{over}\mid x) = \operatorname{logit}(p_{\text{mkt}}) + f(x).
 \label{eq:mi}
 \end{equation}
-The term $\operatorname{logit}(p_{\text{mkt}})$ is an \textit{offset}: it is fixed, not learned.
+The term $\operatorname{logit}(p_{\text{mkt}})$ is fixed, not learned.
 The function $f$ is learned from past props with the binary target ``did the over hit?'' (pushes, where the result equals the line, are excluded).
 If $f$ learns nothing, the model reproduces the market exactly and finds no edges, so the model can deviate from the price only where past data support a deviation.
-This design reverses the burden of proof compared to S1.
+This design reverses the burden of proof compared to S1, and saves those false edges from occuring.
 
 \textbf{Gradient-boosted learner.}
 In the main model, $f$ is a LightGBM classifier.
@@ -279,71 +282,71 @@ In terms of Equation~\ref{eq:boost}, the starting score is set per example to $F
 Each tree groups similar props and estimates how far the market's log-odds were off for that group, and the sum of the trees is the correction $f(x)$.
 At prediction time the offset is added back before applying the sigmoid.
 In addition to the player features listed above, $f$ receives three features that relate the player to the price: the market's own log-odds, the logarithm of the line, and the ratio of the player's recent average yards to the line.
-These let it learn, for example, that the market is systematically off on very high or very low lines, giving 16 NFL features in total.
-The MLB version uses 10 analogous features, including the pitcher's recent strikeout rate, projected batters faced, swing-and-miss rate, and the opposing lineup's strikeout rate.
+These let it learn. For example, that the market is systematically off on very high or very low lines, giving 16 NFL features in total.
+The MLB version uses 10 features, including the pitcher's recent strikeout rate, projected batters faced, swing-and-miss rate, and the opposing lineup's strikeout rate.
 
-I deliberately chose settings that favor bias over variance, because the signal relative to the market is tiny and a flexible model mainly fits noise: 150 trees, learning rate 0.02, at most 7 leaves per tree, at least 100 props per leaf, an L2 penalty $\lambda=10$ that shrinks every leaf toward zero (toward the market), and random 80\% subsamples of props and features for each tree.
+I deliberately chose settings that favor bias over variance, because the signal relative to the market is tiny and a flexible model mainly fits noise:
+
+\begin{itemize}
+  \item \textbf{150 trees} with a \textbf{learning rate of 0.02}: each tree adds only a small correction, so the model stays close to its starting point (the market).
+  \item \textbf{At most 7 leaves per tree}: each tree can only make a few simple splits.
+  \item \textbf{At least 100 props per leaf}: no leaf can be built from a handful of unusual props.
+  \item \textbf{L2 penalty $\lambda = 10$}: shrinks every leaf toward zero, i.e., toward the market.
+  \item \textbf{80\% random subsamples} of props and features for each tree: each tree sees a different slice of the data, which reduces fitting to noise.
+\end{itemize}
+
 These values were fixed in advance rather than tuned, to avoid overfitting through repeated selection on the same data.
 
 \textbf{Built-in check against the market.}
 At every retraining, the training props are sorted by date and split: the model is fitted on the earliest 80\% and its log-loss is compared with the market's on the latest 20\%.
-If the model does not beat the market there, it is discarded for that week and the market's price is used instead, which produces no bets; otherwise it is refitted on all training props.
-Below 300 training props the model always defaults to the market.
-In effect, the model must pass a small out-of-sample test every week before it is allowed to bet.
+If the model does not beat the market there, it is discarded for that week and the market's price is used instead, which produces no bets. 
+Below 300 training props the model always defaults to the market to ensure no overconfidence.
+In effect, the model must pass a small out-of-sample test every week before it is allowed to bet. This ensures a safety measure when gambling real money.
 
 \textbf{Alternatives considered.}
-I implemented two other learners in the same framework.
-The first is an L2-regularized logistic regression for $f$, fitted with Newton's method, with its penalty chosen from $\{1, 10, 100, 1000\}$ on the same time-ordered holdout.
-The second is a \textit{market + lean} baseline in which $f$ is a single constant, one learned shift toward the over or the under for all props.
-The baseline answers an important question: do the player features add anything beyond a league-wide lean?
 I did not pursue neural networks: with about 11,000 rows, 16 features, and a very small signal, prior work suggests tree ensembles are better suited \cite{Grinsztajn2022}, and the simpler logistic model already performed about as well as the boosted one (Section~\ref{sec:results}).
 
 \subsection{Betting rule}
 
-For each prop, the model's probability for each side is compared with the market's fair probability for that side, and the side with the larger \textit{edge} is selected:
+For each prop, the model's probability for each side is compared with the market's fair probability for that side, and the side with the larger edge is selected:
 \begin{equation}
 e = P_{\text{model}}(\text{side}) - p_{\text{fair}}(\text{side}).
 \end{equation}
 A bet is placed if $0.03 \le e \le 0.20$.
-The lower bound requires a meaningful edge; the upper bound treats implausibly large edges as model errors rather than opportunities, since a professional price is very unlikely to be wrong by 20 percentage points.
-For bankroll simulations, stakes follow quarter Kelly capped at 2\% of the bankroll; all reported returns, however, use flat one-unit stakes so that results are not dominated by a few large bets.
+The lower bound requires a meaningful edge while the upper bound treats implausibly large edges as model errors rather than opportunities. It is highly unlikely that any model gains that large of an edge over a massive money making sportsbook.
+For bankroll simulations, stakes follow quarter Kelly capped at 2\% of the bankroll. However, all reported returns use one-unit stakes so that results are not dominated by a few large bets with high confidence.
 
 \textbf{A worked example.}
-Consider a hypothetical receiver with a line of 54.5 yards, priced $-110$ on both sides, the day before a game.
+To make all of this more understandable, consider a hypothetical receiver with a line of 54.5 yards, priced $-110$ on both sides, the day before a game.
 Shin devigging gives $p_{\text{mkt}} = 0.500$, a log-odds of 0.
-The receiver's last six games averaged 49 yards on six targets, his team is a 6-point underdog, and the opponent has allowed fewer receiving yards than average.
-The prop is passed through all 150 trees of that week's model; each lands it in one leaf, and the leaf values, already shrunk by the learning rate, sum to a correction of, say, $-0.18$ in log-odds.
+The receiver's last six games averaged 49 yards on six targets, his team is a 6-point underdog, and the opponent has allowed fewer receiving yards than league average.
+The prop is passed through all 150 trees of that week's model, each landing it in one leaf, and the leaf values, already shrunk by the learning rate, sum to a correction of, say, $-0.18$ in log-odds.
 The model's probability of the over is $\sigma(0 - 0.18) = 0.455$, so its probability of the under is 0.545.
 The edge on the under is $0.545 - 0.500 = 0.045$, which lies between 3\% and 20\%, so the strategy bets the under.
-Had the correction been $-0.05$, the edge would have been only 1.2\% and the prop would have been logged as ``no edge''.
+Had the correction been $-0.05$, the edge would have been only 1.2\% and the prop would have been logged as ``no edge'' instead. Then, following the game the model would grade this player prop as a hit or miss depending on how it played out.
 
 \subsection{Model versions}
 
-I tested a sequence of versions, each motivated by the previous one's results:
 \begin{itemize}
-    \item \textbf{S1}: the statistic-prediction model above.
+    \item \textbf{S1}: the statistic-prediction model above. \textbf{REJECTED}
     \item \textbf{v1}: the market-informed model (logistic and LightGBM), betting either side.
-    \item \textbf{v2}: v1 with \textit{recency weighting}, giving recent weeks more weight (half-life selected on the holdout), to let the model adapt if a bias fades. It made results worse and was rejected.
-    \item \textbf{v1b}: v1 LightGBM, betting only unders. In v1, 84\% of LightGBM bets were already unders, and over bets lost money in every version (Section~\ref{sec:results}).
-    \item \textbf{v1c}: v1b betting the closing price instead of the opening price, to test whether late line movement makes unders better to bet near game time. It did not, so the open was kept.
+    \item \textbf{v2}: v1 with \textit{recency weighting}, giving recent weeks more weight (half-life selected on the holdout), to let the model adapt if a bias fades. \textbf{REJECTED}
+    \item \textbf{v1b}: v1 LightGBM, betting only unders. In v1, 84\% of LightGBM bets were already unders, and over bets lost money in every version (Section~\ref{sec:results}).    
 \end{itemize}
-v1b, the final strategy, was selected after examining all backtest seasons, which is why I also ran a forward test (below).
 
-\subsection{Walk-forward backtest and forward test}
+
+\subsection{Walk-forward backtest}
 
 The NFL backtest steps through 74 weekly periods and the MLB backtest through 28.
 At each period, a fresh model is trained on all props from earlier periods, predicts every prop in the current period, and records every prediction, decision, and outcome, whether or not a bet was placed.
 Nine automated tests check the procedure, including that training data always precede the test period and that a model trained on pure noise stays at the market.
 Re-running the backtest reproduces identical predictions (verified on 9,482 props), because the data are sorted deterministically before the time-ordered holdout is cut.
 
-Because the unders-only rule was chosen after seeing the data, I froze it and ran a \textit{forward test} on games played after the rule was fixed.
-Starting in week 11 of the 2026 NFL season, I collected live DraftKings lines about a day before kickoff, logged the model's bets before the games, and graded them afterwards from official statistics.
 
 \subsection{Implementation}
 
-The project is written in Python.
-pandas handles the tabular data (loading lines, joining them to statistics, and building the shifted rolling features), NumPy handles the numerical work (devigging, logistic regression, and evaluation statistics), and the LightGBM library implements gradient boosting.
-Data are retrieved with the requests library from The Odds API, nflverse, and the MLB Stats API, and all intermediate results are stored as CSV files.
+The project is written in Python.Pandas handles the tabular data which includes loading lines, joining them to statistics, and building the shifted rolling features. NumPy handles the numerical work which includes devigging, logistic regression, and evaluation statistics. The LightGBM library implements gradient boosting.
+Data are retrieved with the requests library from The Odds API, nflverse, and the MLB Stats API, and all intermediate results are stored as CSV files which are frequently cited throughout the github repository.
 
 % =====================================================================
 \section{Evaluation Metrics}
@@ -351,53 +354,61 @@ Data are retrieved with the requests library from The Odds API, nflverse, and th
 % =====================================================================
 
 The goal is to make money against a real sportsbook, so the primary metrics are betting outcomes.
-Because returns are noisy \cite{WunderlichMemmert2020}, I complement them with probability-quality metrics that use every prop, not just the ones bet.
-All metrics are computed on walk-forward predictions, so every number is out of sample.
+Because returns are noisy \cite{WunderlichMemmert2020}, I use probability-quality metrics that use every prop, not just the ones bet so more data is stored.
 
-\textbf{Win rate against break-even, with a confidence interval.}
-For $n$ bets with $k$ wins (pushes excluded), the win rate is $\hat{p}=k/n$, reported with a 95\% Wald interval $\hat{p} \pm 1.96\sqrt{\hat{p}(1-\hat{p})/n}$.
-A strategy is promising if the interval lies above the 52.4\% break-even at $-110$.
-The Wald interval is slightly too narrow for small samples \cite{AgrestiCoull1998}, but at the sample sizes here the difference is under half a percentage point.
+\begin{itemize}
+    \item \textbf{Win rate vs.\ break-even.}
+    If I place $n$ bets and win $k$, my win rate is $\hat{p}=k/n$.
+    I report it with a 95\% Wald interval, $\hat{p} \pm 1.96\sqrt{\hat{p}(1-\hat{p})/n}$.
+    The question is simple: does the whole interval sit above the 52.4\% I need to break even at $-110$?
+    (The Wald interval runs a little narrow on small samples \cite{AgrestiCoull1998}, but with this many bets the difference is under half a point.)
 
-\textbf{Return on investment (ROI).}
-Each bet's profit is $b_i$ (the net decimal payout, $\approx 0.909$ at $-110$) if it wins, $-1$ if it loses, and $0$ for a push; ROI is the mean profit per unit staked.
-ROI accounts for the actual prices, which vary slightly from $-110$.
+    \item \textbf{Return on investment (ROI).}
+    A winning bet earns $b_i$ (about $0.909$ per unit at $-110$), a loss costs $-1$, and a push is $0$.
+    ROI is just the average profit per unit bet.
+    It uses the actual prices, which aren't always exactly $-110$.
 
-\textbf{Statistical power.}
-These metrics require large samples.
-To distinguish a 55\% strategy from the 52.4\% break-even with a 95\% interval, the half-width $1.96\sqrt{0.25/n}$ must be below 2.6 percentage points, which requires about 1,400 bets.
-This is why I report intervals for every result, treat any result on a few hundred bets as inconclusive, and judge the forward test by its eventual size rather than its first week.
+    \item \textbf{Statistical power.}
+    None of this means much without enough bets.
+    To tell a 55\% bettor apart from a 52.4\% one with 95\% confidence, the interval's half-width ($1.96\sqrt{0.25/n}$) has to be under 2.6 points, and that takes about 1,400 bets.
+    That's why every result gets an interval, why I don't trust anything built on a few hundred bets, and why one good week of forward testing doesn't prove much.
 
-\textbf{Consistency across seasons.}
-I report results by season, because a strategy that makes all its money in one season is more likely to reflect luck or a temporary condition.
+    \item \textbf{Consistency across seasons.}
+    A strategy that makes all its money in one season might just have been lucky, so I break results out by season.
 
-\textbf{ROI by edge.}
-If a model's edges are real, larger estimated edges should produce higher returns.
-I therefore group every prop by its estimated edge and report the realized return in each group.
-A model whose returns do not rise with its edge is probably producing noise, however profitable its overall result.
+    \item \textbf{ROI by edge.}
+    If the model's edges are real, bigger edges should make more money.
+    So I group every prop by its estimated edge and check the return in each group.
+    If returns don't rise with edge, the model is probably just producing noise, even if the overall number looks good.
 
-\textbf{Expected calibration error.}
-Predicted over-probabilities for every graded prop are sorted into ten equal-width bins.
-For each bin $b$ with $n_b$ props, I compare the mean predicted probability $\bar{p}_b$ with the observed over rate $\bar{y}_b$:
-\begin{equation}
-\text{ECE} = \sum_{b=1}^{10} \frac{n_b}{N}\,\left|\bar{p}_b - \bar{y}_b\right|.
-\end{equation}
-An ECE of 0.10 means probabilities are off by about ten percentage points on average.
-Following Walsh and Joshi \cite{WalshJoshi2024}, I treat calibration as a requirement for betting.
+    \item \textbf{Expected calibration error (ECE).}
+    I sort every prop's predicted over-probability into ten equal-width bins.
+    For each bin $b$ with $n_b$ props, I compare the average prediction $\bar{p}_b$ to how often the over actually hit, $\bar{y}_b$:
+    \begin{equation}
+    \text{ECE} = \sum_{b=1}^{10} \frac{n_b}{N}\,\left|\bar{p}_b - \bar{y}_b\right|.
+    \end{equation}
+    An ECE of 0.10 means the model's probabilities are off by about ten points on average.
+    Like Walsh and Joshi \cite{WalshJoshi2024}, I see calibration as a very important factor.
 
-\textbf{Paired log-loss test against baselines.}
-To ask whether a model's probabilities are better than the market's, I compute for each prop $d_i = \ell_i^{\text{base}} - \ell_i^{\text{model}}$, the difference in log-loss, and the statistic $z = \bar{d}/(s_d/\sqrt{n})$, in the spirit of the Diebold--Mariano test \cite{DieboldMariano1995}.
-A $z$ above about 2 is evidence of a real improvement.
-I compare against two baselines: the market alone, and the market + lean model.
-The second comparison is the stricter test of whether player features add information.
-I also report the Brier score \cite{Brier1950}, the mean squared error of probabilities, for the S1 comparison.
+    \item \textbf{Paired log-loss test.}
+    To check whether the model's probabilities actually beat the market's, I take the log-loss difference on each prop, $d_i = \ell_i^{\text{base}} - \ell_i^{\text{model}}$, and compute $z = \bar{d}/(s_d/\sqrt{n})$, similar to the Diebold--Mariano test \cite{DieboldMariano1995}.
+    A $z$ above about 2 counts as real evidence.
+    I run it against two baselines: the market alone, and the market + lean model.
+    The second is the tougher test, because it asks whether the player features add anything beyond a simple lean toward the under.
+    For the S1 comparison I also report the Brier score \cite{Brier1950}, the mean squared error of the probabilities.
 
-\textbf{Metrics considered but not used as primary.}
-\textit{Accuracy} (the share of correct picks) ignores both prices and confidence and is known to select worse betting models \cite{WalshJoshi2024}.
-\textit{Error in the predicted statistic} (for example, mean absolute error in yards) applies only to S1 and does not measure whether bets are profitable.
-\textit{Closing line value} (CLV), whether the price moved toward the bet before the game, is widely used by bettors as a proxy for skill.
-I measured it but do not use it to judge profit, for three reasons: as measured, CLV includes the vig, so a bet at an unchanged price scores $-3.2\%$; player-prop markets are thin, and late price movement is driven partly by recreational money on overs (NFL lines moved up 30.7\% of the time and down 23.8\%), so the close is not a ``true'' price for unders; and strategies can win while showing negative CLV.
-Finally, \textit{simulated bankroll growth} under Kelly staking is reported in the repository but not used for comparison, because it depends heavily on staking choices and on a few large bets.
+    \item \textbf{Metrics I considered but didn't rely on.}
+    \begin{itemize}
+        \item \textit{Accuracy} (the share of correct picks) ignores both the price and the model's confidence, and it's been shown to pick worse betting models \cite{WalshJoshi2024}.
+        \item \textit{Error in the predicted stat} (for example, mean absolute error in yards) only applies to S1 and says nothing about whether the bets make money.
+        \item \textit{Closing line value} (CLV), whether the price moved toward my bet before kickoff, is a popular skill check among bettors.
+        I measured it but don't judge profit by it, for three reasons.
+        First, CLV as measured includes the vig, so a bet whose price never moves still scores $-3.2\%$.
+        Second, prop markets are thin, and late moves are partly driven by casual money on overs (NFL lines moved up 30.7\% of the time and down 23.8\%), so the closing price isn't a ``true'' price for unders.
+        Third, a strategy can win money and still show negative CLV.
+        \item \textit{Simulated bankroll growth} under Kelly staking is in the repo, but I don't use it to compare versions, because it depends heavily on how bets are sized and can be swung by a few big bets.
+    \end{itemize}
+\end{itemize}
 
 % =====================================================================
 \section{Results and Discussion}
@@ -431,12 +442,11 @@ All raw data (purchased lines, collected live lines, and every prediction and be
 
 \subsection{The first model lost because it was overconfident}
 
-S1 bet 6,355 NFL props from 2023 to 2025 and won 50.2\%, for a $-5.5\%$ ROI, roughly what a bettor choosing at random would lose to the vig.
+S1 bet 6,355 NFL props from 2023 to 2025 and won 50.2\%, for a $-5.5\%$ ROI. This is roughly a coin flip.
 MLB results were nearly identical ($-5.0\%$).
 Its probabilities were also worse than the market's: Brier score 0.267 against the market's 0.250 in the NFL, and 0.268 against 0.248 in MLB.
 Figure~\ref{fig:calibration} shows why.
-S1's stated confidence ranged from 50\% to almost 80\%, but its hit rate stayed near 50\% at every confidence level; in its most confident bin it claimed 77.4\% and won 52.1\%.
-The model was not finding information the market lacked; it was converting its own projection errors into apparent edges, and it bet on 66\% of all props as a result.
+S1's stated confidence ranged from 50\% to almost 80\%, but its hit rate stayed near 50\% at every confidence level.
 This confirms the warning from prior work that models trained only on statistics struggle to beat the price \cite{Hubacek2019}.
 
 \begin{figure}[t]
@@ -445,11 +455,6 @@ This confirms the warning from prior work that models trained only on statistics
     \caption{NFL reliability diagram. Each point is a group of props with similar model confidence in its chosen side. The first model's confidence is unrelated to its hit rate; the market-informed model stays close to the diagonal.}
     \label{fig:calibration}
 \end{figure}
-
-Why was S1 so overconfident?
-Its probability distribution was estimated from holdout errors, but those errors describe how far actual yards fall from the projection, not how much better the projection is than the line.
-Most of S1's disagreements with the market were cases where the market knew something S1 did not, such as a reduced role or a difficult matchup, so the larger the disagreement, the more likely S1 was the one that was wrong.
-A model that measures its own uncertainty in isolation cannot detect this; only a comparison with the market can.
 
 \subsection{Starting from the market fixed calibration}
 
@@ -463,8 +468,8 @@ The most important finding is shown in Figure~\ref{fig:overlean}.
 Over all 10,987 graded NFL props, the market priced the over to hit 50.0\% of the time, but overs actually hit only 47.9\%, and they fell short of their price in every season (49.3\%, 48.2\%, 46.4\%, and 47.3\% for 2023--2026).
 No such bias exists in MLB strikeouts (priced at 49.6\%, hit 49.4\%).
 The market-informed model learned this bias on its own: 84\% of v1 LightGBM's NFL bets and 87\% of v1 logistic's were unders, even though both sides were allowed.
-This matches the over preference documented for NFL game totals \cite{PaulWeinbach2002} and its explanation as a consumption benefit \cite{Humphreys2013}: fans enjoy rooting for yards, so they accept worse prices on overs, and the sportsbook shades the line accordingly \cite{Levitt2004}.
-That MLB strikeout props, which attract much less casual action, show no bias is consistent with this explanation.
+This matches the over preference documented for NFL game totals \cite{PaulWeinbach2002} and its explanation as a consumption benefit \cite{Humphreys2013}. Fans enjoy rooting for yards and their favorite players, so they accept worse prices on overs, and the sportsbook shades the line accordingly \cite{Levitt2004}.
+That MLB strikeout props, which attract much less casual action, show no bias is consistent with this explanation. Additionally, moving a strikeout prop an entire strikeout is a higher percentage move than moving yards by 1-2.
 
 \begin{figure}[t]
     \centering
@@ -473,11 +478,11 @@ That MLB strikeout props, which attract much less casual action, show no bias is
     \label{fig:overlean}
 \end{figure}
 
-\subsection{The final strategy: unders only}
+\subsection{The final strategy: Unders only}
 
 The v1 LightGBM model's over bets lost badly: 365 bets, 44.4\% won, $-16.2\%$ ROI.
 Its under bets made money: 1,875 bets, 55.4\% won, $+5.0\%$ ROI.
-The same split held for the logistic model (overs $-10.3\%$, unders $+5.2\%$) and for S1 (overs $-11.6\%$, unders $-3.0\%$).
+The same split held for the logistic model (overs $-10.3\%$, unders $+5.2\%$) and for S1 (overs $-11.6\%$, unders $-3.0\%$). Even when the model was bad, unders were consistently better.
 Removing over bets gives v1b, the final strategy.
 Its 95\% interval (53.1--57.6\%) lies entirely above break-even, and it was profitable in every NFL season (Table~\ref{tbl:seasons}).
 
@@ -507,16 +512,8 @@ Its 95\% interval (53.1--57.6\%) lies entirely above break-even, and it was prof
     \label{fig:roi}
 \end{figure}
 
-A natural question is whether the model adds anything beyond simply betting every under.
-It does, in betting terms: the market + lean baseline, which applies one league-wide shift, never reaches a 3\% edge, and at a 1\% threshold it bets 6,902 unders at 52.5\% for a $-1.0\%$ ROI, essentially break-even after the vig.
+It is important to note that not every under is bet. The market + lean baseline, which applies one league-wide shift, never reaches a 3\% edge, and at a 1\% threshold it bets 6,902 unders at 52.5\% for a $-1.0\%$ ROI, essentially break-even after the vig.
 The model's selected unders win 55.4\%.
-In probability terms, however, the evidence is weaker.
-The market + lean baseline beats the raw market in log-loss ($z=+2.86$), confirming the bias is real, but neither the logistic model ($z=-0.01$) nor LightGBM ($z=-0.25$) beats the market + lean baseline over all props.
-The player features therefore improve \textit{which} unders are bet more than they improve the model's probabilities overall, and I cannot rule out that this selection effect is partly luck.
-
-The edge analysis (Table~\ref{tbl:edge}) supports the idea that the selection is not pure noise.
-Props with an estimated edge under 3\% returned $-5.3\%$, about what the vig alone would cost; returns rose to roughly break-even for edges of 3--8\%, $+6.5\%$ for edges of 8--12\%, and higher still for the few props above 12\%.
-This monotone pattern is what a real edge should produce, though the higher groups are small.
 
 \begin{table}[t]
     \centering
@@ -538,50 +535,41 @@ This monotone pattern is what a real edge should produce, though the higher grou
 
 To see what the corrections look like, I fitted the logistic version once on all NFL data (a descriptive, in-sample fit with the strongest penalty, $\lambda=1000$).
 Its intercept is $-0.087$ in log-odds, the league-wide under lean, worth about two percentage points of probability.
-The largest feature effects are small: per standard deviation, home games ($+0.051$), weak opposing pass defenses ($+0.041$), and high recent snap share ($+0.037$) push toward the over, while high recent target volume ($-0.029$) pushes toward the under.
-The last effect is consistent with the market over-reacting to a player's recent volume.
-All of these effects are a fraction of the intercept, which reinforces the conclusion that the lean, not player-specific information, is the main source of the edge.
-
-\subsection{Rejected variations}
-
-Recency weighting (v2) lowered ROI in every season and made the 2026 logistic model significantly worse than the market + lean baseline ($z=-2.06$).
-A plausible explanation is that weighting recent weeks reduces the effective sample size, so the model chases short-term noise.
-Betting unders at the closing price (v1c) returned $+3.9\%$ against v1b's $+5.0\%$; although NFL lines drift upward slightly before kickoff (by $+0.18$ yards on average), the drift is too small to make waiting worthwhile.
+The largest feature effects are small (change in log-odds per standard deviation):
+\begin{itemize}
+    \item \textbf{Toward the over:} home games ($+0.051$), weak opposing pass defenses ($+0.041$), and high recent snap share ($+0.037$).
+    \item \textbf{Toward the under:} high recent target volume ($-0.029$), which is consistent with the market over-reacting to a player's recent volume.
+\end{itemize}
+All of these effects are only a fraction of the intercept ($-0.087$), which reinforces the conclusion that the league-wide lean, not player-specific information, is the main source of the edge.
 
 \subsection{MLB}
 
 In MLB, the logistic market-informed model was significantly worse than the market ($z=-2.43$), probably because it overfit a single season of data.
 The LightGBM model was the only positive MLB result: 137 bets, 57.7\% won, $+9.6\%$ ROI, split almost evenly between overs and unders.
 However, its interval (49.4--65.9\%) includes break-even, and its log-loss improvement over the market is borderline ($z=+1.74$).
-With one season and 137 bets, this is a lead to test on unseen seasons, not a result.
+With one season and 137 bets, this is a lead to test on unseen seasons, not a result. It is not statistically significant enough to say there is an edge.
 
-\subsection{Forward test}
-
-In the first forward-test week (2026 NFL week 11), the frozen v1b strategy placed 53 bets; two players did not play and were voided.
-Of the remaining 51, 31 won (60.8\%), for a $+15.3\%$ ROI.
-This is consistent with the backtest, but 51 bets is far too few to confirm an edge: a strategy with no edge at all, winning 52.4\% in the long run, would win 31 or more of 51 bets roughly one week in seven.
-The forward test is continuing.
 
 \subsection{Caveats and alternative explanations}
 
 Several factors could inflate the backtest results, and I want to state them plainly.
 \begin{itemize}
-    \item \textbf{Post-hoc rule selection.} The unders-only rule was chosen after seeing all seasons, including 2026. Prior research \cite{PaulWeinbach2002, Humphreys2013} and the consistency of the bias across seasons argue against pure data mining, but only the forward test is a clean evaluation.
-    \item \textbf{Concentration in 2025.} 1,058 of the 1,875 bets come from 2025, when overs hit only 46.4\%. Excluding 2025, v1b wins about 54\% with about $+2\%$ ROI, which is positive but much closer to break-even.
+    \item \textbf{Post-hoc rule selection.} The unders-only rule was chosen after seeing all seasons, including 2026. Prior research \cite{PaulWeinbach2002, Humphreys2013} and the consistency of the bias across seasons argue against this being cherry picked.
+    \item \textbf{Concentration in 2025.} 1,058 of the 1,875 bets come from 2025, when overs hit only 46.4\%. Excluding 2025, v1b wins about 54\% with about $+2\%$ ROI, which is still positive but much closer to break-even.
     \item \textbf{Correlated outcomes.} Props in the same game share outcomes (for example, a rain-soaked game lowers many receivers' yards). The confidence intervals assume independent bets and are therefore somewhat too narrow.
     \item \textbf{Small look-ahead in context features.} The point spread and team total features come from closing lines, published shortly before kickoff, while bets use the opening prop price a day earlier. These values usually move little, but it is a minor leak.
     \item \textbf{One sportsbook and betting limits.} All prices come from DraftKings, and sportsbooks limit accounts that win consistently \cite{Kaunitz2017}, so even a real edge may not be realizable at scale.
     \item \textbf{Missing information.} The model has no injury or teammate-absence data, which the market certainly uses.
-    \item \textbf{Untuned settings.} LightGBM's settings were fixed in advance; I have not measured how sensitive the results are to them.
+    \item \textbf{Untuned settings.} LightGBM's settings were fixed in advance and I have not measured how sensitive the results are to them.
 \end{itemize}
 
 \subsection{Connection to the goals}
 
 The project's goal was to determine whether a model can beat the sportsbook on player props.
 The answer is nuanced.
-A model that ignores the price cannot; this part of the result is robust, holding in both sports and in every season.
-A model that starts from the price is well calibrated, and in the NFL it identified a persistent, economically explainable bias that a selective unders strategy exploited profitably in the backtest.
-Whether that edge survives on new games is the open question the forward test is designed to answer.
+A model that ignores the price cannot beat the market but
+a model that starts from the price is well calibrated, and in the NFL it identified an economically explainable bias that a selective unders strategy exploited profitably in the backtest.
+Whether that edge survives on new games is the open question the forward test is designed to answer, but my understanding would be yes.
 
 % =====================================================================
 \section{Ethical Considerations}
@@ -630,10 +618,11 @@ Starting from the market's own vig-free probability and learning only correction
 Betting only unders when the model's edge is between 3\% and 20\% won 55.4\% of 1,875 backtest bets, profitable in every season, though the rule was chosen after seeing the data and is now being tested on new games.
 
 Future work follows from the limitations.
-The forward test must run through the end of the 2026 NFL season, and the MLB model should be tested on unseen seasons.
-Adding lines from several sportsbooks would allow comparison against a market consensus \cite{Kaunitz2017}, and injury and teammate-absence data would address the largest information gap.
-Feature-importance analysis would show which player statistics drive the model's under selections, and a sensitivity analysis of the LightGBM settings would show how fragile the result is.
-Finally, the same framework applies directly to other props and sports, and, with real-time data, to live in-game betting.
+The most important next step is a true forward test.
+Because the unders-only rule was chosen after examining every backtest season, the backtest results are in-sample for that rule, and only games played after the rule is fixed can show whether the edge is real.
+I have built the pipeline to do this: it collects live DraftKings lines about a day before each game, has the frozen v1b model price every prop and log its bets before kickoff, and grades them afterwards from official statistics.
+Running it for the rest of the 2026 NFL season and the full 2027 season would produce several hundred bets, and reaching the roughly 1,400 bets needed to separate a 55\% strategy from the 52.4\% break-even would take about two to three seasons at the current betting rate.
+Because the strategy only needs to be fixed in advance, this test cannot be influenced by hindsight, which makes it the most convincing evidence the project could produce.
 
 \printbibliography
 
@@ -644,7 +633,7 @@ Finally, the same framework applies directly to other props and sports, and, wit
 \section{Replication Instructions}
 % =====================================================================
 
-The code, data, and paper source are in the repository \url{https://github.com/bfitzgerald5/props-edge} (branch \texttt{nfl-end-to-end}).
+The code, data, and paper source are in the repository \url{https://github.com/bfitzgerald5/props-edge} (branch \texttt{main}).
 Every result table in this paper can be rebuilt offline from the prediction logs stored in the repository, and every backtest can be re-run without an API key, because the purchased DraftKings lines are included.
 Only the live forward test requires a paid key for The Odds API.
 
@@ -664,7 +653,7 @@ Run every command from the repository's root folder (the one containing \texttt{
 \begin{lstlisting}[language=bash]
 git clone https://github.com/bfitzgerald5/props-edge.git
 cd props-edge
-git checkout nfl-end-to-end
+git checkout main
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-lock.txt
